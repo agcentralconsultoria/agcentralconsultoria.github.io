@@ -344,15 +344,24 @@ async function runSync({ forceFullSync = false } = {}) {
   }
   if (writesInBatch > 0) await batch.commit();
 
-  logger.info(`E-mails a recalcular: ${touchedEmails.size}`);
-  if (touchedEmails.size > 0) {
-    await recomputePatients(Array.from(touchedEmails), testModeEmail);
+  // Recalculo diario (primeira rodada de cada dia): revisa TODOS os pacientes
+  // ativos, nao so os de evento alterado. Sem isso, quando a consulta passava
+  // e o retorno ja estava marcado no Google Agenda, o CRM ficava na data antiga
+  // ("Agendar retorno") ate algum evento daquele paciente ser mexido.
+  const recalculoDiario = !stateSnap.exists || stateSnap.data().lastDailyRecompute !== today;
+  const emailsRecalc = new Set(touchedEmails);
+  if (recalculoDiario) patientEmails.forEach((e) => emailsRecalc.add(e));
+  logger.info(`E-mails a recalcular: ${emailsRecalc.size}${recalculoDiario ? ' (recalculo diario de todos os ativos)' : ''}`);
+  if (emailsRecalc.size > 0) {
+    await recomputePatients(Array.from(emailsRecalc), testModeEmail);
   }
 
-  await SYNC_STATE_DOC.set({
+  const novoEstado = {
     syncToken: nextSyncToken || prevSyncToken || null,
     lastRunAt: admin.firestore.FieldValue.serverTimestamp(),
-  }, { merge: true });
+  };
+  if (recalculoDiario) novoEstado.lastDailyRecompute = today;
+  await SYNC_STATE_DOC.set(novoEstado, { merge: true });
 }
 
 // Roda sozinha a cada 15 minutos.
