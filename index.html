@@ -8309,7 +8309,7 @@
       var o = l.origem || 'Outro';
       porOrigem[o] = (porOrigem[o]||0) + 1;
     });
-    var conversas = leads.filter(function(l){ return (l.dataConversa||'').slice(0,7) === monthKey; }).length;
+    var conversas = entraram.filter(function(l){ return l.etapa !== 'novo'; }).length; // pela data de entrada (12/2026)
     var converteram = leads.filter(function(l){ return l.etapa === 'fechado' && (l.dataFinalizado||'').slice(0,7) === monthKey; }).length;
     var semAvanco = leads.filter(function(l){ return l.etapa === 'sem-avanco' && (l.dataFinalizado||'').slice(0,7) === monthKey; }).length;
     var taxa = entraram.length ? Math.round((converteram/entraram.length)*100) : null;
@@ -8857,12 +8857,8 @@
           '<div class="form-group"><label>Indicado por</label><input type="text" id="l_indicadoPor" value="'+esc(l.indicadoPor||'')+'" placeholder="Quem indicou (se veio de indicação)"></div>'+
           '<div class="form-group"><label>Etapa do funil</label><select id="l_etapa" class="filter-select" style="width:100%;">'+etapaOpts+'</select></div>'+
           '<div class="form-group"><label>Data de entrada</label><input type="date" id="l_criadoEm" value="'+esc(l.criadoEm||todayISODate())+'"></div>'+
-          '<div class="form-group"><label>Entrou em conversa</label><input type="date" id="l_dataConversa" value="'+esc(l.dataConversa||'')+'">'+
-            '<button type="button" class="btn-icon" data-lead-limpar="l_dataConversa" style="margin-top:6px;">Apagar data</button>'+
-            '<div class="mini-label" style="text-align:left;margin-top:4px;">Preenche sozinho quando a etapa sai de "Novo" — edite se for um lead antigo.</div></div>'+
-          '<div class="form-group"><label>Data de fechamento/finalização</label><input type="date" id="l_dataFinalizado" value="'+esc(l.dataFinalizado||'')+'">'+
-            '<button type="button" class="btn-icon" data-lead-limpar="l_dataFinalizado" style="margin-top:6px;">Apagar data</button>'+
-            '<div class="mini-label" style="text-align:left;margin-top:4px;">Preenche sozinho quando a etapa vira Fechado ou Sem avanço — edite se for um lead antigo.</div></div>'+
+          '<div class="form-group" id="l_fechamentoGrupo"'+(l.etapa==='fechado'?'':' style="display:none;"')+'><label>Data de fechamento</label><input type="date" id="l_dataFinalizado" value="'+esc(l.etapa==='fechado' ? (l.dataFinalizado||'') : '')+'">'+
+            '<button type="button" class="btn-icon" data-lead-limpar="l_dataFinalizado" style="margin-top:6px;">Apagar data</button></div>'+
           '<div class="form-group"><label>Temperatura</label><div class="meta-type-toggle" id="leadTempToggle">'+tempBtns+'</div></div>'+
           '<div class="form-group full"><label>Etiquetas</label><div class="etiqueta-picker" id="leadEtiquetaPicker">'+etiquetaBtns+'</div>'+
             '<div style="display:flex;gap:8px;margin-top:8px;">'+
@@ -9081,14 +9077,10 @@
     var etapaSelect = document.getElementById('l_etapa');
     if(etapaSelect){
       etapaSelect.addEventListener('change', function(){
-        var conversaInput = document.getElementById('l_dataConversa');
         var finalizadoInput = document.getElementById('l_dataFinalizado');
-        if(this.value !== 'novo' && conversaInput && !conversaInput.value){
-          conversaInput.value = todayISODate();
-        }
-        if(etapaEhFinal(this.value) && finalizadoInput && !finalizadoInput.value){
-          finalizadoInput.value = todayISODate();
-        }
+        var fechado = this.value === 'fechado';
+        document.getElementById('l_fechamentoGrupo').style.display = fechado ? '' : 'none';
+        if(fechado && !finalizadoInput.value) finalizadoInput.value = todayISODate();
       });
     }
     function bindEtiquetas(){
@@ -9166,7 +9158,6 @@
         indicadoPor: document.getElementById('l_indicadoPor').value.trim(),
         observacoes: document.getElementById('l_observacoes').value.trim(),
         criadoEm: document.getElementById('l_criadoEm').value || todayISODate(),
-        dataConversa: document.getElementById('l_dataConversa').value || null,
         temperatura: draft.temperatura,
         etiquetas: draft.etiquetas
       };
@@ -9177,6 +9168,8 @@
           mesFinalizado: null, dataFinalizado: null, pacienteId: null
         }, dados);
         if(etapaEhFinal(etapaNova)){
+          // Sem avanco nao mostra o campo: a data e guardada sozinha so pra Visao Geral contar
+          if(etapaNova !== 'fechado') dataFinalizadoInput = todayISODate();
           lead.dataFinalizado = dataFinalizadoInput; // vazio e respeitado (o campo ja vem preenchido sozinho)
           lead.mesFinalizado = dataFinalizadoInput ? dataFinalizadoInput.slice(0,7) : null;
         }
@@ -9188,6 +9181,7 @@
         Object.assign(lead, dados);
         lead.etapa = etapaNova;
         if(etapaEhFinal(etapaNova)){
+          if(etapaNova !== 'fechado') dataFinalizadoInput = (etapaAntiga === etapaNova && lead.dataFinalizado) || todayISODate();
           lead.dataFinalizado = dataFinalizadoInput; // se voce apagou, fica apagada
           lead.mesFinalizado = dataFinalizadoInput ? dataFinalizadoInput.slice(0,7) : null;
         } else {

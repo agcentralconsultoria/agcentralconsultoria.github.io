@@ -1710,3 +1710,8 @@ Substitui a regra do §32 só para **Fechado**: sai do quadro a partir do mês s
 `dataFinalizado` (continua salvo e contando na Visão Geral). Sem data, ou outras etapas: sempre
 visível. O quadro guarda a rolagem lateral (`state.leadKanbanScroll`) ao ser redesenhado.
 Botões de WhatsApp: no Mac usam `whatsapp://` (abre o aplicativo); demais usam `wa.me`.
+
+### Leads: uma data de entrada só (08/12/2026)
+Campo "Entrou em conversa" removido. "Data de fechamento" só aparece com etapa Fechado.
+Sem avanço guarda a data sozinho (sem campo). "Conversas iniciadas" = leads que entraram no
+mês (data de entrada) e já saíram de "Novo".
