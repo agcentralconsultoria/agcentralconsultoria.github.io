@@ -6954,12 +6954,15 @@
   }
 
   /* ---------- Leads: filtro e Kanban ---------- */
-  /* Todo lead aparece sempre, em qualquer etapa (pedido do Angelo, 12/2026: finalizado
-     nao pode sumir na virada do mes). */
+  /* Pedido do Angelo (12/2026): so o Fechado sai do quadro, a partir do mes seguinte a data
+     de fechamento. Sem data, ou em qualquer outra etapa, o lead aparece sempre. */
   function leadsFiltrados(){
     if(!state.captacao) return [];
     var termo = state.leadSearch.trim().toLowerCase();
+    var mesAtual = todayISODate().slice(0,7);
     return state.captacao.leads.filter(function(l){
+      var mesFechado = l.etapa === 'fechado' ? (l.dataFinalizado ? l.dataFinalizado.slice(0,7) : l.mesFinalizado) : null;
+      if(mesFechado && mesFechado < mesAtual) return false;
       if(termo && (l.nome||'').toLowerCase().indexOf(termo) === -1) return false;
       if(state.leadTemperaturaFilter !== 'todos' && l.temperatura !== state.leadTemperaturaFilter) return false;
       if(state.leadEtiquetaFilter !== 'todos' && (l.etiquetas||[]).indexOf(state.leadEtiquetaFilter) === -1) return false;
@@ -7096,7 +7099,7 @@
         '<h2 class="section-title">Funil</h2>'+
         '<button class="info-icon-btn" type="button" data-info-toggle="info-leads">i</button>'+
       '</div>'+
-      '<div class="info-popover" id="info-leads">Arraste o lead entre as colunas conforme a conversa evolui — a etapa muda sozinha. Nenhum lead some: todos ficam no quadro, inclusive Fechado e Sem avanço, até você excluir.</div>'+
+      '<div class="info-popover" id="info-leads">Arraste o lead entre as colunas conforme a conversa evolui — a etapa muda sozinha. Lead Fechado sai do quadro no mês seguinte à data de fechamento (continua salvo). Os demais ficam até você excluir.</div>'+
       '<div class="toolbar">'+
         '<div class="toolbar-filters">'+
           '<input type="text" id="leadSearchInput" class="search-input" placeholder="Buscar por nome..." value="'+esc(state.leadSearch)+'">'+
@@ -7256,6 +7259,12 @@
   }
   /* Arrastar entre colunas: a coluna e o alvo do drop e define a etapa nova. */
   function bindLeadKanbanEvents(){
+    // o quadro e redesenhado ao salvar; devolve a rolagem lateral pra onde estava
+    var quadro = document.querySelector('#leadKanbanRoot .lead-kanban');
+    if(quadro){
+      quadro.scrollLeft = state.leadKanbanScroll || 0;
+      quadro.addEventListener('scroll', function(){ state.leadKanbanScroll = this.scrollLeft; });
+    }
     var root = document.getElementById('leadKanbanRoot');
     if(!root) return;
     var arrastando = null;

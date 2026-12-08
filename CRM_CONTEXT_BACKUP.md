@@ -1703,3 +1703,10 @@ no ChatGPT.
   Seletor de Competência saiu da tela de Leads (não filtrava mais nada). Visão Geral continua contando por data.
 - Botão "Apagar data" em "Entrou em conversa" e "Data de fechamento/finalização" (no celular o campo não tem limpar).
   Data apagada fica apagada ao salvar (antes era preenchida de novo com hoje).
+
+### Leads: Fechado sai do quadro no mês seguinte; rolagem preservada (08/12/2026)
+
+Substitui a regra do §32 só para **Fechado**: sai do quadro a partir do mês seguinte ao de
+`dataFinalizado` (continua salvo e contando na Visão Geral). Sem data, ou outras etapas: sempre
+visível. O quadro guarda a rolagem lateral (`state.leadKanbanScroll`) ao ser redesenhado.
+Botões de WhatsApp: no Mac usam `whatsapp://` (abre o aplicativo); demais usam `wa.me`.
