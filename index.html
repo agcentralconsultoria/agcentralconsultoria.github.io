@@ -6954,18 +6954,12 @@
   }
 
   /* ---------- Leads: filtro e Kanban ---------- */
-  /* Regra do mes: quem esta em andamento aparece sempre (precisa de acao agora);
-     quem foi finalizado fica preso ao mes em que foi finalizado, pra o quadro nao
-     virar um cemiterio e o historico daquele mes ficar guardado. */
-  function leadVisivelNoMes(l, monthKey){
-    if(!etapaEhFinal(l.etapa)) return true;
-    return (l.mesFinalizado || (l.criadoEm||'').slice(0,7)) === monthKey;
-  }
-  function leadsFiltrados(monthKey){
+  /* Todo lead aparece sempre, em qualquer etapa (pedido do Angelo, 12/2026: finalizado
+     nao pode sumir na virada do mes). */
+  function leadsFiltrados(){
     if(!state.captacao) return [];
     var termo = state.leadSearch.trim().toLowerCase();
     return state.captacao.leads.filter(function(l){
-      if(!leadVisivelNoMes(l, monthKey)) return false;
       if(termo && (l.nome||'').toLowerCase().indexOf(termo) === -1) return false;
       if(state.leadTemperaturaFilter !== 'todos' && l.temperatura !== state.leadTemperaturaFilter) return false;
       if(state.leadEtiquetaFilter !== 'todos' && (l.etiquetas||[]).indexOf(state.leadEtiquetaFilter) === -1) return false;
@@ -7058,7 +7052,7 @@
       '</div>';
   }
   function leadKanbanHtml(monthKey){
-    var lista = leadsFiltrados(monthKey);
+    var lista = leadsFiltrados();
     var cols = LEAD_ETAPAS.map(function(et){
       var doGrupo = lista.filter(function(l){ return l.etapa === et.key; })
                          .sort(function(a,b){ return (a.ordem||0)-(b.ordem||0); });
@@ -7089,15 +7083,13 @@
         '<h2 class="section-title">Funil</h2>'+
         '<button class="info-icon-btn" type="button" data-info-toggle="info-leads">i</button>'+
       '</div>'+
-      '<div class="info-popover" id="info-leads">Arraste o lead entre as colunas conforme a conversa evolui — a etapa muda sozinha. Quem está em andamento aparece em qualquer mês; quem foi Fechado ou ficou Sem avanço fica guardado no mês em que foi finalizado.</div>'+
+      '<div class="info-popover" id="info-leads">Arraste o lead entre as colunas conforme a conversa evolui — a etapa muda sozinha. Nenhum lead some: todos ficam no quadro, inclusive Fechado e Sem avanço, até você excluir.</div>'+
       '<div class="toolbar">'+
         '<div class="toolbar-filters">'+
           '<input type="text" id="leadSearchInput" class="search-input" placeholder="Buscar por nome..." value="'+esc(state.leadSearch)+'">'+
           filterChipHtml('leadTemperaturaFilter', 'Temperatura', 'Todas', LEAD_TEMPERATURAS)+
           (etiquetaOpts.length ? filterChipHtml('leadEtiquetaFilter', 'Etiqueta', 'Todas', etiquetaOpts) : '')+
         '</div>'+
-        '<div class="form-group" style="min-width:190px;margin:0;"><label>Competência</label>'+
-          '<select id="leadCompetenciaSelect" class="filter-select">'+monthSelectOptions(monthKey)+'</select></div>'+
       '</div>'+
       '<div id="leadKanbanRoot">'+leadKanbanHtml(monthKey)+'</div>'+
       '<div class="section-header-row" style="margin-top:30px;">'+
@@ -7319,8 +7311,7 @@
     var anterior = l.etapa;
     l.etapa = etapa;
     if(etapaEhFinal(etapa)){
-      // prende ao mes atual pra sumir quando trocar de competencia
-      l.mesFinalizado = state.competencia;
+      l.mesFinalizado = todayISODate().slice(0,7);
       l.dataFinalizado = todayISODate();
     } else {
       l.mesFinalizado = null;
@@ -8845,8 +8836,10 @@
           '<div class="form-group"><label>Etapa do funil</label><select id="l_etapa" class="filter-select" style="width:100%;">'+etapaOpts+'</select></div>'+
           '<div class="form-group"><label>Data de entrada</label><input type="date" id="l_criadoEm" value="'+esc(l.criadoEm||todayISODate())+'"></div>'+
           '<div class="form-group"><label>Entrou em conversa</label><input type="date" id="l_dataConversa" value="'+esc(l.dataConversa||'')+'">'+
+            '<button type="button" class="btn-icon" data-lead-limpar="l_dataConversa" style="margin-top:6px;">Apagar data</button>'+
             '<div class="mini-label" style="text-align:left;margin-top:4px;">Preenche sozinho quando a etapa sai de "Novo" — edite se for um lead antigo.</div></div>'+
           '<div class="form-group"><label>Data de fechamento/finalização</label><input type="date" id="l_dataFinalizado" value="'+esc(l.dataFinalizado||'')+'">'+
+            '<button type="button" class="btn-icon" data-lead-limpar="l_dataFinalizado" style="margin-top:6px;">Apagar data</button>'+
             '<div class="mini-label" style="text-align:left;margin-top:4px;">Preenche sozinho quando a etapa vira Fechado ou Sem avanço — edite se for um lead antigo.</div></div>'+
           '<div class="form-group"><label>Temperatura</label><div class="meta-type-toggle" id="leadTempToggle">'+tempBtns+'</div></div>'+
           '<div class="form-group full"><label>Etiquetas</label><div class="etiqueta-picker" id="leadEtiquetaPicker">'+etiquetaBtns+'</div>'+
@@ -9059,6 +9052,10 @@
         });
       });
     }
+    // botao proprio porque no celular o campo de data nao oferece "limpar"
+    document.querySelectorAll('[data-lead-limpar]').forEach(function(b){
+      b.addEventListener('click', function(){ document.getElementById(this.getAttribute('data-lead-limpar')).value = ''; });
+    });
     var etapaSelect = document.getElementById('l_etapa');
     if(etapaSelect){
       etapaSelect.addEventListener('change', function(){
@@ -9158,8 +9155,8 @@
           mesFinalizado: null, dataFinalizado: null, pacienteId: null
         }, dados);
         if(etapaEhFinal(etapaNova)){
-          lead.dataFinalizado = dataFinalizadoInput || todayISODate();
-          lead.mesFinalizado = lead.dataFinalizado.slice(0,7);
+          lead.dataFinalizado = dataFinalizadoInput; // vazio e respeitado (o campo ja vem preenchido sozinho)
+          lead.mesFinalizado = dataFinalizadoInput ? dataFinalizadoInput.slice(0,7) : null;
         }
         state.captacao.leads.push(lead);
         fechouAgora = etapaNova === 'fechado';
@@ -9169,8 +9166,8 @@
         Object.assign(lead, dados);
         lead.etapa = etapaNova;
         if(etapaEhFinal(etapaNova)){
-          lead.dataFinalizado = dataFinalizadoInput || lead.dataFinalizado || todayISODate();
-          lead.mesFinalizado = lead.dataFinalizado.slice(0,7);
+          lead.dataFinalizado = dataFinalizadoInput; // se voce apagou, fica apagada
+          lead.mesFinalizado = dataFinalizadoInput ? dataFinalizadoInput.slice(0,7) : null;
         } else {
           lead.dataFinalizado = null;
           lead.mesFinalizado = null;
@@ -9633,13 +9630,6 @@
     if(busca){
       busca.addEventListener('input', function(){
         state.leadSearch = this.value;
-        refreshLeadKanban();
-      });
-    }
-    var comp = document.getElementById('leadCompetenciaSelect');
-    if(comp){
-      comp.addEventListener('change', function(){
-        state.competencia = this.value;
         refreshLeadKanban();
       });
     }

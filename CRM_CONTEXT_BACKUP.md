@@ -1697,3 +1697,9 @@ no ChatGPT.
 - Perfil do paciente: secoes "Fotos e Medidas" e "Ficha de Dieta" tiradas (ja tem no
   Treino.io). As automacoes que gravam `ultimasFotos` e as fichas de dieta continuam rodando
   normalmente — so a exibicao no perfil que saiu.
+
+## §32 — Leads não somem mais (08/12/2026)
+- Revogada a regra "Fechado/Sem avanço só aparece no mês em que foi finalizado": todo lead aparece sempre.
+  Seletor de Competência saiu da tela de Leads (não filtrava mais nada). Visão Geral continua contando por data.
+- Botão "Apagar data" em "Entrou em conversa" e "Data de fechamento/finalização" (no celular o campo não tem limpar).
+  Data apagada fica apagada ao salvar (antes era preenchida de novo com hoje).
