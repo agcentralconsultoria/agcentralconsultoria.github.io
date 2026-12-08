@@ -6966,13 +6966,20 @@
       return true;
     });
   }
-  /* No computador abre pelo WhatsApp Web (pedido do Angelo, 12/2026); o wa.me chamava o
-     aplicativo instalado no Mac. No celular segue wa.me, que abre o app do aparelho.
+  /* No Mac chama direto o aplicativo do WhatsApp, sem passar pela pagina do navegador
+     (pedido do Angelo, 12/2026). Celular e outros computadores seguem no wa.me.
      iPad se apresenta como Mac, por isso o teste de toque. */
   function whatsappHref(tel){
-    var celular = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-    return (celular ? 'https://wa.me/' : 'https://web.whatsapp.com/send?phone=') + whatsappDigits(tel);
+    var mac = /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
+    return (mac ? 'whatsapp://send?phone=' : 'https://wa.me/') + whatsappDigits(tel);
   }
+  /* sem isso o target="_blank" deixaria uma janela vazia aberta */
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a[href^="whatsapp://"]');
+    if(!a) return;
+    e.preventDefault();
+    window.location.href = a.href;
+  }, true);
   function instagramHandle(v){ return String(v||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/\/$/,''); }
   function instagramHref(v){ return 'https://instagram.com/' + instagramHandle(v); }
   /* ---------- Icones de marca (WhatsApp / Instagram) ----------
