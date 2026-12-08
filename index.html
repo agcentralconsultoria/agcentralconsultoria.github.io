@@ -6966,7 +6966,13 @@
       return true;
     });
   }
-  function whatsappHref(tel){ return 'https://wa.me/' + whatsappDigits(tel); }
+  /* No computador abre pelo WhatsApp Web (pedido do Angelo, 12/2026); o wa.me chamava o
+     aplicativo instalado no Mac. No celular segue wa.me, que abre o app do aparelho.
+     iPad se apresenta como Mac, por isso o teste de toque. */
+  function whatsappHref(tel){
+    var celular = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    return (celular ? 'https://wa.me/' : 'https://web.whatsapp.com/send?phone=') + whatsappDigits(tel);
+  }
   function instagramHandle(v){ return String(v||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/\/$/,''); }
   function instagramHref(v){ return 'https://instagram.com/' + instagramHandle(v); }
   /* ---------- Icones de marca (WhatsApp / Instagram) ----------
@@ -13382,7 +13388,7 @@
         '</div>'+
         '<div class="info-grid">'+
           '<div class="info-item"><div class="lab">E-mail</div><div class="val" style="display:flex;align-items:center;gap:8px;">'+(p.email?(esc(p.email)+' <button type="button" class="copy-icon-btn" id="copyEmailBtn" title="Copiar e-mail">📋</button>'):'—')+'</div></div>'+
-          '<div class="info-item"><div class="lab">Telefone</div><div class="val" style="display:flex;align-items:center;gap:8px;">'+(p.telefone?(esc(p.telefone)+' <a class="wa-btn" href="https://wa.me/'+whatsappDigits(p.telefone)+'" target="_blank" rel="noopener" title="Abrir conversa no WhatsApp">'+whatsappIcon(13)+'</a>'):'—')+'</div></div>'+
+          '<div class="info-item"><div class="lab">Telefone</div><div class="val" style="display:flex;align-items:center;gap:8px;">'+(p.telefone?(esc(p.telefone)+' <a class="wa-btn" href="'+esc(whatsappHref(p.telefone))+'" target="_blank" rel="noopener" title="Abrir conversa no WhatsApp">'+whatsappIcon(13)+'</a>'):'—')+'</div></div>'+
           '<div class="info-item"><div class="lab">Plano</div><div class="val">'+esc(p.plano)+'</div></div>'+
           '<div class="info-item"><div class="lab">Serviço</div><div class="val">'+esc(p.servico)+'</div></div>'+
           '<div class="info-item"><div class="lab">Status</div><div class="val">'+renovacaoBadge(p)+'</div></div>'+
