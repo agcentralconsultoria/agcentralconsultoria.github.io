@@ -2673,13 +2673,15 @@
   /* Marcos de bonificacao: ao atingir N indicacoes CONVERTIDAS (o indicado fechou),
      a pessoa conquista a recompensa. E cumulativo e nunca zera. */
   var MARCOS_PADRAO = [
-    { fechamentos: 1, recompensa: '+15 dias de acompanhamento' },
-    { fechamentos: 2, recompensa: 'Camisa do time' }
+    { fechamentos: 1, recompensa: 'Colher com balança digital (ou +30 dias)' },
+    { fechamentos: 2, recompensa: 'Mixer portátil recarregável (ou +30 dias)' },
+    { fechamentos: 3, recompensa: 'Whey 450g, Creatina 250g ou Garrafa com nome (ou +30 dias)' },
+    { fechamentos: 4, recompensa: 'Kit Team Garcia ou Whey 1kg (ou +30 dias)' }
   ];
   function captacaoVazia(){
     return { leads: [], parcerias: [], indicacoes: [], comunidade: [], instagram: [],
              etiquetas: ETIQUETAS_PADRAO.slice(), parceriaTipos: PARCERIA_TIPOS_PADRAO.slice(),
-             marcos: MARCOS_PADRAO.slice(), conquistas: [] };
+             marcos: MARCOS_PADRAO.slice(), marcosVersao: 2, conquistas: [] };
   }
   function normalizeCaptacao(raw){
     var c = captacaoVazia();
@@ -2689,7 +2691,8 @@
     });
     if(Array.isArray(raw.etiquetas) && raw.etiquetas.length) c.etiquetas = raw.etiquetas;
     if(Array.isArray(raw.parceriaTipos) && raw.parceriaTipos.length) c.parceriaTipos = raw.parceriaTipos;
-    if(Array.isArray(raw.marcos) && raw.marcos.length) c.marcos = raw.marcos;
+    // marcosVersao 2 = programa de indicacao de 12/2026; antes disso vale o novo padrao
+    if(raw.marcosVersao === 2 && Array.isArray(raw.marcos) && raw.marcos.length) c.marcos = raw.marcos;
     // garante os campos que o resto do codigo assume existir
     c.leads.forEach(function(l, i){
       if(!l.etapa) l.etapa = 'novo';
@@ -7447,6 +7450,48 @@
     });
     return novas;
   }
+  /* "Indicado por" do Lead alimenta as Indicacoes (12/2026). Acha o paciente pelo nome
+     completo, ou pelo primeiro nome quando so existe um; senao registra o texto digitado. */
+  function acharIndicador(texto){
+    var limpo = function(v){ return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(); };
+    var t = limpo(texto);
+    var iguais = (state.patients||[]).filter(function(p){ return limpo(p.nome) === t; });
+    if(!iguais.length) iguais = (state.patients||[]).filter(function(p){ return limpo(p.nome).indexOf(t+' ') === 0; });
+    if(iguais.length === 1) return { tipo:'paciente', id:iguais[0].id, nome:iguais[0].nome };
+    return { tipo:'outro', id:null, nome:String(texto).trim() };
+  }
+  function sincronizarIndicacaoDoLead(lead, antes, fechouAgora){
+    var nome = (lead.indicadoPor||'').trim();
+    var lista = state.captacao.indicacoes;
+    var ind = lista.filter(function(i){ return i.leadId === lead.id; })[0];
+    if(ind && nome === (antes||'').trim()) return null; // campo nao mudou
+    if(!ind && !nome) return null;
+    var chaveAntiga = ind ? indicadorChave(ind) : null;
+    if(!nome){
+      lista.splice(lista.indexOf(ind), 1);
+    } else {
+      var quem = acharIndicador(nome);
+      if(!ind){
+        ind = { id: nextIndicacaoId(), leadId: lead.id, data: lead.criadoEm || todayISODate(),
+                convertida: false, dataConversao: null, observacoes: '' };
+        // lead que ja estava fechado conta direto; fechando agora, o fluxo normal converte
+        if(lead.etapa === 'fechado' && !fechouAgora){ ind.convertida = true; ind.dataConversao = lead.dataFinalizado || todayISODate(); }
+        lista.push(ind);
+      }
+      ind.indicadorTipo = quem.tipo; ind.indicadorId = quem.id; ind.indicadorNome = quem.nome;
+      ind.indicadoNome = lead.nome;
+      if(ind.convertida) verificarMarcos(indicadorChave(ind), quem.nome);
+      if(lead.origem === 'Orgânico') lead.origem = 'Indicação';
+    }
+    // corrigiu o nome: premio ainda nao entregue de quem perdeu a indicacao sai
+    if(chaveAntiga){
+      var restam = conversoesDoIndicador(chaveAntiga);
+      state.captacao.conquistas = state.captacao.conquistas.filter(function(c){
+        return !(c.chave === chaveAntiga && !c.entregue && c.fechamentos > restam);
+      });
+    }
+    return nome ? ind : null;
+  }
   /* Chamado quando um lead entra em "Fechado": se ele veio de indicação, a indicação
      é marcada como convertida e o contador do indicador sobe. */
   function converterIndicacaoDoLead(leadId){
@@ -8854,7 +8899,7 @@
           '<div class="form-group"><label>WhatsApp</label><input type="text" id="l_whatsapp" value="'+esc(l.whatsapp||'')+'" placeholder="(11) 99999-9999"></div>'+
           '<div class="form-group"><label>Instagram</label><input type="text" id="l_instagram" value="'+esc(l.instagram||'')+'" placeholder="@perfil"></div>'+
           '<div class="form-group"><label>Origem</label><select id="l_origem" class="filter-select" style="width:100%;">'+origemOpts+'</select></div>'+
-          '<div class="form-group"><label>Indicado por</label><input type="text" id="l_indicadoPor" value="'+esc(l.indicadoPor||'')+'" placeholder="Quem indicou (se veio de indicação)"></div>'+
+          '<div class="form-group"><label>Indicado por</label><input type="text" id="l_indicadoPor" list="l_indicadores" autocomplete="off" value="'+esc(l.indicadoPor||'')+'" placeholder="Quem indicou (escolha na lista)"><datalist id="l_indicadores">'+(state.patients||[]).map(function(p){ return '<option value="'+esc(p.nome)+'"></option>'; }).join('')+'</datalist></div>'+
           '<div class="form-group"><label>Etapa do funil</label><select id="l_etapa" class="filter-select" style="width:100%;">'+etapaOpts+'</select></div>'+
           '<div class="form-group"><label>Data de entrada</label><input type="date" id="l_criadoEm" value="'+esc(l.criadoEm||todayISODate())+'"></div>'+
           '<div class="form-group" id="l_fechamentoGrupo"'+(l.etapa==='fechado'?'':' style="display:none;"')+'><label>Data de fechamento</label><input type="date" id="l_dataFinalizado" value="'+esc(l.etapa==='fechado' ? (l.dataFinalizado||'') : '')+'">'+
@@ -9161,7 +9206,7 @@
         temperatura: draft.temperatura,
         etiquetas: draft.etiquetas
       };
-      var lead, fechouAgora = false;
+      var lead, fechouAgora = false, indicadoAntes = '';
       if(novo){
         lead = Object.assign({
           id: nextLeadId(), etapa: etapaNova, ordem: 0,
@@ -9178,6 +9223,7 @@
       } else {
         lead = getLead(state.leadEditId);
         var etapaAntiga = lead.etapa;
+        indicadoAntes = lead.indicadoPor || '';
         Object.assign(lead, dados);
         lead.etapa = etapaNova;
         if(etapaEhFinal(etapaNova)){
@@ -9190,6 +9236,7 @@
         }
         fechouAgora = etapaNova === 'fechado' && etapaNova !== etapaAntiga;
       }
+      var indicacao = sincronizarIndicacaoDoLead(lead, indicadoAntes, fechouAgora);
       saveCaptacao();
       var conversao = fechouAgora ? converterIndicacaoDoLead(lead.id) : null;
       var precisaPaciente = fechouAgora && !lead.pacienteId;
@@ -9199,7 +9246,7 @@
         abrirCadastroPacienteDoLead(lead);
       } else {
         closeModal();
-        if(!conversao) showToast(novo ? 'Lead criado.' : 'Lead atualizado.', 'success');
+        if(!conversao) showToast(indicacao ? 'Indicação anotada para '+indicacao.indicadorNome+'.' : (novo ? 'Lead criado.' : 'Lead atualizado.'), 'success');
       }
     });
   }

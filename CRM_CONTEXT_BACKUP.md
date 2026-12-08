@@ -1715,3 +1715,9 @@ Botões de WhatsApp: no Mac usam `whatsapp://` (abre o aplicativo); demais usam 
 Campo "Entrou em conversa" removido. "Data de fechamento" só aparece com etapa Fechado.
 Sem avanço guarda a data sozinho (sem campo). "Conversas iniciadas" = leads que entraram no
 mês (data de entrada) e já saíram de "Novo".
+
+### Indicações ligadas ao Lead (08/12/2026)
+Salvar um Lead com "Indicado por" cria/atualiza a indicação (`sincronizarIndicacaoDoLead`). Conta em
+"Indicou" na hora; prêmio só quando fecha. Marcos novos (`marcosVersao: 2`): 1 colher-balança,
+2 mixer, 3 whey 450g/creatina/garrafa, 4 kit Team Garcia/whey 1kg; sempre com opção de +30 dias.
+Acima da 4ª não há regra definida. Leads antigos entram ao serem salvos de novo.
