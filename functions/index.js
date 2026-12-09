@@ -938,3 +938,4 @@ Object.assign(exports, require('./automacao'));
 
 // Ponte direta com a extensão do WhatsApp (arquivo separado).
 Object.assign(exports, require('./ponte-extensao'));
+Object.assign(exports, require('./push'));

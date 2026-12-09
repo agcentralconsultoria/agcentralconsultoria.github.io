@@ -1734,3 +1734,10 @@ Bloco "Follow-up repetido" no modal do lead: a cada N dias, começa em, até (op
 ({intervalo, ate, ativo, terminou}) e uma tarefa `followup:true` na jornada do lead (cria `jornada` sem modelo se
 precisar). Só o próximo fica aberto; ao concluir (no lead ou na Agenda) nasce o seguinte contando do dia em que foi
 feito; passou da data final, para. Desfazer o "feito" apaga o seguinte. Trocar de modelo mantém os follow-ups.
+
+### Sino de notificações (09/12/2026)
+Sino fixo ao lado do botão de tema (só admin; funcionário só se `equipe/{uid}.avisos` = true, botão "Sino" em
+Equipe > Funcionários, padrão desligado). Conta ações de leads/parcerias (hoje + atrasadas) e aniversários.
+Aviso no celular: `sw.js` + `functions/push.js` (`pushDiario`, 00:01 São Paulo, web-push/VAPID, inscrições em
+`pushInscricoes`, só admin). PENDENTE em 09/12: criar o secret `VAPID_PRIVATE`, colocar a chave pública em
+`VAPID_PUBLIC` (index.html e push.js) e fazer o deploy de functions + rules.

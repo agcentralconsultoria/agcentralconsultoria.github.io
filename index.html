@@ -394,6 +394,23 @@
     background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);
     transition:transform .18s ease,background .18s ease;
   }
+  /* Sino de notificacoes (12/2026): ao lado do botao de tema */
+  .sino-btn{position:fixed;top:12px;right:84px;z-index:250;width:32px;height:32px;border-radius:50%;
+    border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;padding:0;}
+  .sino-btn svg{width:17px;height:17px;}
+  .sino-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;padding:0 5px;
+    background:#EF4444;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-sizing:border-box;}
+  .sino-panel{position:fixed;top:52px;right:20px;z-index:260;width:340px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;
+    background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);}
+  .sino-panel h4{margin:0;padding:14px 16px 10px;font-size:15px;}
+  .sino-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:none;
+    border-top:1px solid var(--border);padding:11px 16px;cursor:pointer;color:var(--text);font-family:inherit;font-size:13.5px;}
+  .sino-item:hover{background:var(--fill-ghost-hover,rgba(0,0,0,.04));}
+  .sino-item small{display:block;color:var(--text-secondary,#71717A);font-size:12px;margin-top:2px;}
+  .sino-item small.atrasado{color:#DC2626;}
+  .sino-vazio{padding:18px 16px;color:var(--text-secondary,#71717A);font-size:13.5px;border-top:1px solid var(--border);}
+  .sino-rodape{padding:10px 16px;border-top:1px solid var(--border);font-size:12.5px;}
   html[data-theme="dark"] .theme-toggle{background:#0F2942;}
   html[data-theme="dark"] .theme-toggle-thumb{transform:translateX(24px);background:#FBBF24;}
   html[data-theme="dark"] .theme-toggle-moon{color:#F4F4F5;}
@@ -1392,6 +1409,8 @@
     /* no celular o botao de tema fica dentro da faixa preta do topo (mobile-topbar,
        54px de altura) — mesma posicao fixa, so ajustada pra centralizar ali. */
     .theme-toggle{top:13px;right:12px;}
+    .sino-btn{top:11px;right:76px;}
+    .sino-panel{top:50px;right:12px;}
     .sidebar-backdrop.show{
       display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:35;
     }
@@ -2730,6 +2749,7 @@
     });
   }
   function saveCaptacao(){
+    atualizarSino();
     eqEnfileirar('captacao', function(){ return eqSalvarDocAgora('captacao'); });
   }
   function getLead(id){
@@ -4920,6 +4940,7 @@
     if(user.uid === EQ_ADMIN_UID){ state.eq.papel = 'admin'; return Promise.resolve(); }
     return mfa.getDoc(mfa.doc(mfa.db, 'equipe', user.uid)).then(function(snap){
       if(!snap.exists()) return;
+      state.eq.avisos = snap.data().avisos === true;
       if(snap.data().ativo !== true){ state.eq.papel = 'desativado'; return; }
       var tentativas = 0;
       function lerPerfil(){
@@ -5310,7 +5331,7 @@
         '<td><span class="badge badge-gray">'+esc(eqNomeGrupo(m.grupoId))+'</span></td>'+
         '<td>'+esc(pac)+'</td>'+
         '<td>'+(m.ativo ? '<span class="badge badge-success">Ativo</span>' : '<span class="badge badge-warning">Inativo</span>')+'</td>'+
-        '<td style="text-align:right;"><button type="button" class="btn-icon" data-eq-func="'+esc(m.uid)+'">Editar</button></td>'+
+        '<td style="text-align:right;white-space:nowrap;"><button type="button" class="btn-icon" data-eq-sino="'+esc(m.uid)+'" title="Mostrar o sino de notificações para esta pessoa">Sino: '+(m.avisos ? 'ligado' : 'desligado')+'</button> <button type="button" class="btn-icon" data-eq-func="'+esc(m.uid)+'">Editar</button></td>'+
       '</tr>';
     }).join('');
     if(!rows) rows = '<tr><td colspan="6"><div class="empty-state">Nenhum funcionário cadastrado ainda.</div></td></tr>';
@@ -5443,6 +5464,19 @@
     if(novoF) novoF.addEventListener('click', function(){
       if(!(state.eqGrupos || []).length){ showToast('Crie um grupo primeiro em "Permissões de funcionário".', 'warning'); return; }
       eqAbrirFuncionario(null);
+    });
+    document.querySelectorAll('[data-eq-sino]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var uid = this.getAttribute('data-eq-sino');
+        var m = (state.eqMembros || []).filter(function(x){ return x.uid === uid; })[0];
+        if(!m) return;
+        var novo = !m.avisos;
+        mfa.setDoc(mfa.doc(mfa.db, 'equipe', uid), { avisos: novo }, { merge:true }).then(function(){
+          m.avisos = novo;
+          render();
+          showToast('Sino '+(novo ? 'ligado' : 'desligado')+' para '+(m.nome || 'funcionário')+'.', 'success');
+        }).catch(function(){ alert('Não consegui salvar. Tente de novo.'); });
+      });
     });
     document.querySelectorAll('[data-eq-func]').forEach(function(b){
       b.addEventListener('click', function(){ eqAbrirFuncionario(this.getAttribute('data-eq-func')); });
@@ -6837,7 +6871,7 @@
     '<div class="app-shell">'+
       sidebarHtml()+
       '<button type="button" class="sidebar-edge-toggle" id="sidebarToggleBtn" title="'+(state.sidebarCollapsed?'Expandir menu':'Recolher menu')+'" aria-label="'+(state.sidebarCollapsed?'Expandir menu':'Recolher menu')+'"></button>'+
-      themeToggleHtml()+
+      themeToggleHtml()+sinoHtml()+
       '<div class="sidebar-backdrop'+(state.sidebarDrawerOpen?' show':'')+'" id="sidebarBackdrop"></div>'+
       '<div class="app-main">'+
         // cabecalho que so aparece no celular — abrir/fechar a gaveta agora e so
@@ -6904,6 +6938,7 @@
         render();
       });
     }
+    bindSino();
     var themeToggleBtn = document.getElementById('themeToggleBtn');
     if(themeToggleBtn){
       themeToggleBtn.addEventListener('click', function(){ toggleTheme(); });
@@ -7044,6 +7079,113 @@
   function toggleTheme(){
     applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
   }
+  /* ---------- Sino de notificacoes ----------
+     So o Angelo (e funcionario com "Sino" ligado em Equipe). Conta o que e pra hoje ou esta
+     atrasado: acoes de leads e parcerias e aniversarios. Aviso no celular: ver sw.js e
+     functions/push.js. */
+  var VAPID_PUBLIC = '';
+  function sinoVisivel(){
+    return !!(state.loggedIn && state.eq && (eqAdmin() || (eqMembro() && state.eq.avisos)));
+  }
+  function sinoItens(){
+    var hoje = todayISODate(), itens = [];
+    function coletar(lista, tipo, ico){
+      (lista||[]).forEach(function(x){
+        if(!x.jornada || !Array.isArray(x.jornada.tarefas)) return;
+        x.jornada.tarefas.forEach(function(t){
+          if(t.arquivado || t.concluido || !t.dataAlvo || t.dataAlvo > hoje) return;
+          itens.push({ ico:ico, titulo:t.nome, pessoa:x.nome, data:t.dataAlvo, abrir:tipo+':'+x.id });
+        });
+      });
+    }
+    if(state.captacao){ coletar(state.captacao.leads, 'lead', '🎯'); coletar(state.captacao.parcerias, 'parceria', '🤝'); }
+    (state.patients||[]).forEach(function(p){
+      if(p.nascimento && diasParaAniversario(p.nascimento) === 0) itens.push({ ico:'🎂', titulo:'Aniversário', pessoa:p.nome, data:hoje, abrir:'paciente:'+p.id });
+    });
+    return itens.sort(function(a,b){ return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+  }
+  function sinoHtml(){
+    if(!sinoVisivel()) return '';
+    var n = sinoItens().length;
+    return '<button type="button" class="sino-btn" id="sinoBtn" title="Notificações" aria-label="Notificações">'+
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 003.4 0"></path></svg>'+
+      '<span class="sino-badge" id="sinoBadge"'+(n ? '' : ' style="display:none;"')+'>'+n+'</span></button>';
+  }
+  function atualizarSino(){
+    var b = document.getElementById('sinoBadge');
+    if(!b) return;
+    var n = sinoItens().length;
+    b.textContent = n; b.style.display = n ? '' : 'none';
+    try{ if(navigator.setAppBadge){ if(n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } }catch(e){}
+  }
+  function sinoPainelHtml(){
+    var hoje = todayISODate();
+    var itens = sinoItens();
+    var lista = itens.length ? itens.map(function(it, i){
+      var d = diasParaVencer(it.data);
+      var quando = d < 0 ? 'atrasado há '+Math.abs(d)+(Math.abs(d)===1?' dia':' dias') : 'hoje';
+      return '<button type="button" class="sino-item" data-sino-abrir="'+i+'"><span>'+it.ico+'</span><span><b>'+esc(it.titulo)+'</b> — '+esc(it.pessoa)+
+        '<small'+(d < 0 ? ' class="atrasado"' : '')+'>'+esc(quando)+'</small></span></button>';
+    }).join('') : '<div class="sino-vazio">Nada para fazer hoje.</div>';
+    var rodape = '';
+    if(eqAdmin() && VAPID_PUBLIC && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window){
+      rodape = Notification.permission === 'granted'
+        ? '<div class="sino-rodape cell-muted">Avisos no celular: ativos neste aparelho.</div>'
+        : '<div class="sino-rodape"><button type="button" class="btn-icon" id="sinoAtivarPush" style="width:100%;">Ativar avisos neste aparelho</button></div>';
+    }
+    return '<div class="sino-panel" id="sinoPanel"><h4>Notificações</h4>'+lista+rodape+'</div>';
+  }
+  function bindSino(){
+    var btn = document.getElementById('sinoBtn');
+    if(!btn) return;
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var aberto = document.getElementById('sinoPanel');
+      if(aberto){ aberto.remove(); return; }
+      document.body.insertAdjacentHTML('beforeend', sinoPainelHtml());
+      var itens = sinoItens();
+      document.querySelectorAll('[data-sino-abrir]').forEach(function(b){
+        b.addEventListener('click', function(){
+          var it = itens[parseInt(this.getAttribute('data-sino-abrir'),10)];
+          var painel = document.getElementById('sinoPanel'); if(painel) painel.remove();
+          if(!it) return;
+          var partes = it.abrir.split(':'), id = parseInt(partes[1],10);
+          if(partes[0] === 'lead') abrirLead(id);
+          else if(partes[0] === 'parceria') abrirParceria(id);
+          else openProfileModal(id);
+        });
+      });
+      var ativar = document.getElementById('sinoAtivarPush');
+      if(ativar) ativar.addEventListener('click', function(){ ativarAvisosNoAparelho(); });
+    });
+    atualizarSino();
+  }
+  document.addEventListener('click', function(e){
+    var painel = document.getElementById('sinoPanel');
+    if(painel && !painel.contains(e.target) && !(e.target.closest && e.target.closest('#sinoBtn'))) painel.remove();
+  });
+  function ativarAvisosNoAparelho(){
+    var chave = VAPID_PUBLIC.replace(/-/g,'+').replace(/_/g,'/');
+    var bytes = Uint8Array.from(atob(chave + '='.repeat((4 - chave.length % 4) % 4)), function(c){ return c.charCodeAt(0); });
+    navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; }).then(function(reg){
+      return Notification.requestPermission().then(function(perm){
+        if(perm !== 'granted') throw new Error('Permissão negada. No iPhone: Ajustes > Notificações > AGCentral.');
+        return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:bytes }).then(function(sub){
+          var dados = JSON.parse(JSON.stringify(sub));
+          return crypto.subtle.digest('SHA-256', new TextEncoder().encode(dados.endpoint)).then(function(h){
+            var id = Array.from(new Uint8Array(h)).map(function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+            return mfa.setDoc(mfa.doc(mfa.db, 'pushInscricoes', id), { sub: dados, criadoEm: Date.now(), aparelho: navigator.userAgent.slice(0,120) });
+          }).then(function(){
+            return reg.showNotification('Avisos ativados', { body: 'Você será avisado à meia-noite com o que tem para fazer no dia.', icon: 'icons/icon-192.png' });
+          });
+        });
+      });
+    }).then(function(){
+      showToast('Avisos ativados neste aparelho.', 'success');
+      var p = document.getElementById('sinoPanel'); if(p) p.remove();
+    }).catch(function(err){ alert(err.message || 'Não consegui ativar os avisos.'); });
+  }
+  if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
   function themeToggleHtml(){
     var sunSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>';
     var moonSvg = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>';

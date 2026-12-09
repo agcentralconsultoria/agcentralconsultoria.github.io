@@ -81,6 +81,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Aparelhos que recebem o aviso diario no celular (so o Angelo). Quem envia e o servidor.
+    match /pushInscricoes/{id} {
+      allow read, create, delete: if admin();
+      allow update: if false;
+    }
+
     // calendarEvents, calendarSync, syncTokens, syncBatches etc.: so o servidor.
     match /{document=**} {
       allow read, write: if false;
