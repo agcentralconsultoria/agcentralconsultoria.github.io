@@ -1725,3 +1725,6 @@ Acima da 4ª não há regra definida. Leads antigos entram ao serem salvos de no
 ### Puxar para atualizar no celular (08/12/2026)
 `ligarPuxarParaAtualizar()`: só em tela de toque; no topo, sem janela aberta; recarrega e volta na
 mesma aba (`sessionStorage`).
+
+### Leads: etapa Follow-up (09/12/2026)
+Nova coluna `followup` entre Negociação e Fechado (não é final, não tem data). Leads existentes não mudam.
