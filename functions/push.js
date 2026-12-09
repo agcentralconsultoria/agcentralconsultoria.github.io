@@ -7,7 +7,7 @@ const webpush = require('web-push');
 
 const VAPID_PRIVATE = defineSecret('VAPID_PRIVATE');
 // chave publica (nao e segredo); a mesma vai no index.html
-const VAPID_PUBLIC = '';
+const VAPID_PUBLIC = 'BD9xRyGWBkRO6zuCNOmrduVAXfXuzQfm2cxVePxHOMJTPG6uLHQ9Q66jKq680hOmLXwfbDRMgXD6YumOaiuDPWE';
 const REGION = 'southamerica-east1';
 
 function hojeSaoPaulo() {
