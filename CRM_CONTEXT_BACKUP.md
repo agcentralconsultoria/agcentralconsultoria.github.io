@@ -1721,3 +1721,7 @@ Salvar um Lead com "Indicado por" cria/atualiza a indicação (`sincronizarIndic
 "Indicou" na hora; prêmio só quando fecha. Marcos novos (`marcosVersao: 2`): 1 colher-balança,
 2 mixer, 3 whey 450g/creatina/garrafa, 4 kit Team Garcia/whey 1kg; sempre com opção de +30 dias.
 Acima da 4ª não há regra definida. Leads antigos entram ao serem salvos de novo.
+
+### Puxar para atualizar no celular (08/12/2026)
+`ligarPuxarParaAtualizar()`: só em tela de toque; no topo, sem janela aberta; recarrega e volta na
+mesma aba (`sessionStorage`).
