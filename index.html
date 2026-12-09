@@ -9062,8 +9062,13 @@
       '</div>';
   }
   function refreshLeadModalJornada(){
-    // re-renderiza o modal inteiro pra refletir progresso, ordem e datas de uma vez
+    // re-renderiza o modal inteiro pra refletir progresso, ordem e datas de uma vez;
+    // guarda a rolagem pra tela nao voltar pro topo a cada clique
+    var corpo = document.querySelector('#modal-root .modal-body');
+    var rolagem = corpo ? corpo.scrollTop : 0;
     renderModal();
+    var corpoNovo = document.querySelector('#modal-root .modal-body');
+    if(corpoNovo) corpoNovo.scrollTop = rolagem;
   }
   function bindLeadFollowupEvents(l){
     document.querySelectorAll('[data-fu-preset]').forEach(function(b){
