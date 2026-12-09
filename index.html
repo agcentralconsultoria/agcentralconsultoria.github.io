@@ -2889,6 +2889,7 @@
   function aplicarJornadaLead(lead, modeloId, dataInicio){
     var modelo = getLeadTemplate(modeloId);
     if(!modelo) return false;
+    var followups = (lead.jornada && lead.jornada.tarefas || []).filter(function(t){ return t.followup; });
     lead.jornada = {
       modeloId: modelo.id,
       modeloNome: modelo.nome,
@@ -2902,7 +2903,31 @@
         };
       })
     };
+    // o follow-up repetido nao se perde ao trocar de modelo
+    followups.forEach(function(t, i){ t.id = lead.jornada.tarefas.length; t.ordem = t.id; lead.jornada.tarefas.push(t); });
     return true;
+  }
+  /* Follow-up repetido (12/2026): "a cada N dias, ate X". Fica so o proximo na lista; ao
+     concluir, nasce o seguinte contando a partir do dia em que foi feito. */
+  function proximoFollowupDoLead(l, t){
+    var f = l.followup;
+    if(!t.followup || !f || !f.ativo || !l.jornada) return null;
+    var prox = addDaysIso(t.dataConclusao || todayISODate(), f.intervalo);
+    if(f.ate && prox > f.ate){ f.ativo = false; f.terminou = true; return 'fim'; }
+    var nova = { id: nextLeadTaskId(l), nome: 'Follow-up', canal: 'whatsapp', dataAlvo: prox,
+                 concluido: false, dataConclusao: null, observacao: '', arquivado: false,
+                 ordem: l.jornada.tarefas.length, followup: true, geradaDe: t.id };
+    l.jornada.tarefas.push(nova);
+    return nova;
+  }
+  function desfazerProximoFollowup(l, t){
+    if(!t.followup || !l.jornada) return;
+    l.jornada.tarefas = l.jornada.tarefas.filter(function(x){ return !(x.followup && x.geradaDe === t.id && !x.concluido); });
+    if(l.followup && l.followup.terminou){ l.followup.ativo = true; l.followup.terminou = false; }
+  }
+  function followupAvisoAoConcluir(r){
+    if(r === 'fim') showToast('Follow-up concluído. Chegou na data final.', 'success');
+    else if(r) showToast('Próximo follow-up: '+formatDate(r.dataAlvo)+'.', 'success');
   }
   function nextLeadTaskId(lead){
     if(!lead.jornada || !lead.jornada.tarefas.length) return 0;
@@ -8303,7 +8328,10 @@
           // e o MESMO objeto que o lead usa — muda aqui, muda em todo lugar
           t.concluido = true;
           t.dataConclusao = todayISODate();
+          var proximo = proximoFollowupDoLead(l, t);
           saveCaptacao();
+          refreshAgendaCaptacao();
+          if(proximo){ followupAvisoAoConcluir(proximo); return; }
         } else if(parts[0] === 'parceria'){
           var pa = getParceria(parseInt(parts[1],10));
           if(!pa || !pa.jornada) return;
@@ -8962,7 +8990,37 @@
         detalhe+
       '</div>';
   }
+  function leadFollowupHtml(l){
+    var f = l.followup, ativo = !!(f && f.ativo);
+    var aberta = ativo && l.jornada ? l.jornada.tarefas.filter(function(t){ return t.followup && !t.concluido && !t.arquivado; })[0] : null;
+    var presets = [2,7,15,30].map(function(n){
+      return '<button type="button" class="btn-icon" data-fu-preset="'+n+'">'+n+' dias</button>';
+    }).join('');
+    var resumo = ativo
+      ? 'A cada '+f.intervalo+' dias'+(f.ate ? ', até '+formatDate(f.ate) : '')+'.'+(aberta ? ' Próximo: '+formatDate(aberta.dataAlvo)+'.' : '')
+      : (f && f.terminou ? 'Follow-up concluído (chegou na data final).' : 'Lembra você de fazer follow-up de tempos em tempos. Só o próximo fica na lista; ao marcar como feito, o seguinte aparece.');
+    return ''+
+      '<div class="profile-section" style="margin-top:18px;">'+
+        '<div class="section-header-row" style="margin-bottom:8px;"><h3 style="margin:0;">Follow-up repetido</h3>'+
+          (ativo ? '<span class="badge badge-success">ativo</span>' : '')+'</div>'+
+        '<div class="mini-label" style="text-align:left;margin-bottom:8px;">'+esc(resumo)+'</div>'+
+        '<div class="jornada-select-row">'+
+          '<div><div class="mini-label">A cada (dias)</div><input type="number" id="leadFuIntervalo" min="1" value="'+(f && f.intervalo ? f.intervalo : 15)+'"></div>'+
+          (ativo ? '' : '<div><div class="mini-label">Começa em</div><input type="date" id="leadFuInicio" value="'+todayISODate()+'"></div>')+
+          '<div><div class="mini-label">Até (opcional)</div><input type="date" id="leadFuAte" value="'+esc(f && f.ate ? f.ate : '')+'"></div>'+
+        '</div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+presets+'</div>'+
+        '<div style="display:flex;gap:8px;margin-top:8px;">'+
+          (ativo
+            ? '<button type="button" class="btn btn-secondary" id="leadFuAtualizar">Atualizar</button><button type="button" class="btn-icon btn-danger-outline" id="leadFuParar">Parar follow-up</button>'
+            : '<button type="button" class="btn btn-secondary" id="leadFuAtivar">Ativar follow-up</button>')+
+        '</div>'+
+      '</div>';
+  }
   function leadJornadaSectionHtml(l){
+    return leadFollowupHtml(l) + leadJornadaSectionBaseHtml(l);
+  }
+  function leadJornadaSectionBaseHtml(l){
     var opts = (state.captacaoTemplates ? state.captacaoTemplates.lead : []).map(function(m){
       return '<option value="'+esc(m.id)+'">'+esc(m.nome)+'</option>';
     }).join('');
@@ -9007,7 +9065,50 @@
     // re-renderiza o modal inteiro pra refletir progresso, ordem e datas de uma vez
     renderModal();
   }
+  function bindLeadFollowupEvents(l){
+    document.querySelectorAll('[data-fu-preset]').forEach(function(b){
+      b.addEventListener('click', function(){ document.getElementById('leadFuIntervalo').value = this.getAttribute('data-fu-preset'); });
+    });
+    function ler(){
+      var n = parseInt(document.getElementById('leadFuIntervalo').value, 10);
+      if(!(n >= 1)){ alert('Informe de quantos em quantos dias (1 ou mais).'); return null; }
+      return { intervalo: n, ate: document.getElementById('leadFuAte').value || null };
+    }
+    var ativar = document.getElementById('leadFuAtivar');
+    if(ativar) ativar.addEventListener('click', function(){
+      var v = ler(); if(!v) return;
+      var inicio = document.getElementById('leadFuInicio').value || todayISODate();
+      if(v.ate && v.ate < inicio){ alert('A data final é antes do início.'); return; }
+      l.followup = { intervalo: v.intervalo, ate: v.ate, ativo: true, terminou: false };
+      if(!l.jornada) l.jornada = { modeloId: null, modeloNome: 'Follow-up', dataInicio: inicio, tarefas: [] };
+      var aberta = l.jornada.tarefas.filter(function(t){ return t.followup && !t.concluido && !t.arquivado; })[0];
+      if(aberta) aberta.dataAlvo = inicio;
+      else l.jornada.tarefas.push({ id: nextLeadTaskId(l), nome: 'Follow-up', canal: 'whatsapp', dataAlvo: inicio,
+        concluido: false, dataConclusao: null, observacao: '', arquivado: false, ordem: l.jornada.tarefas.length, followup: true });
+      saveCaptacao();
+      refreshLeadModalJornada();
+      showToast('Follow-up ativado: a cada '+v.intervalo+' dias, começando em '+formatDate(inicio)+'.', 'success');
+    });
+    var atualizar = document.getElementById('leadFuAtualizar');
+    if(atualizar) atualizar.addEventListener('click', function(){
+      var v = ler(); if(!v) return;
+      l.followup.intervalo = v.intervalo; l.followup.ate = v.ate;
+      saveCaptacao();
+      refreshLeadModalJornada();
+      showToast('Follow-up atualizado.', 'success');
+    });
+    var parar = document.getElementById('leadFuParar');
+    if(parar) parar.addEventListener('click', function(){
+      if(!confirm('Parar o follow-up repetido? O lembrete pendente será apagado.')) return;
+      l.followup.ativo = false;
+      if(l.jornada) l.jornada.tarefas = l.jornada.tarefas.filter(function(t){ return !(t.followup && !t.concluido); });
+      saveCaptacao();
+      refreshLeadModalJornada();
+      showToast('Follow-up parado.', 'success');
+    });
+  }
   function bindLeadJornadaEvents(l){
+    bindLeadFollowupEvents(l);
     var aplicar = document.getElementById('leadJornadaAplicarBtn');
     if(aplicar){
       aplicar.addEventListener('click', function(){
@@ -9022,8 +9123,9 @@
     var remover = document.getElementById('leadJornadaRemoverBtn');
     if(remover){
       remover.addEventListener('click', function(){
-        if(!confirm('Remover a jornada deste lead? As ações serão apagadas. Essa ação não pode ser desfeita.')) return;
+        if(!confirm('Remover a jornada deste lead? As ações serão apagadas'+(l.followup && l.followup.ativo ? ' e o follow-up repetido será parado' : '')+'. Essa ação não pode ser desfeita.')) return;
         delete l.jornada;
+        delete l.followup;
         saveCaptacao();
         refreshLeadModalJornada();
         showToast('Jornada removida.', 'success');
@@ -9061,8 +9163,10 @@
         if(!t) return;
         t.concluido = this.checked;
         t.dataConclusao = this.checked ? todayISODate() : null;
+        var proximo = this.checked ? proximoFollowupDoLead(l, t) : (desfazerProximoFollowup(l, t), null);
         saveCaptacao();
         refreshLeadModalJornada();
+        followupAvisoAoConcluir(proximo);
       });
     });
     root.querySelectorAll('[data-lead-task-nome]').forEach(function(el){

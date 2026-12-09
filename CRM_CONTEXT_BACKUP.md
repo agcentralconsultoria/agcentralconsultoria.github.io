@@ -1728,3 +1728,9 @@ mesma aba (`sessionStorage`).
 
 ### Leads: etapa Follow-up (09/12/2026)
 Nova coluna `followup` entre Negociação e Fechado (não é final, não tem data). Leads existentes não mudam.
+
+### Follow-up repetido no Lead (09/12/2026)
+Bloco "Follow-up repetido" no modal do lead: a cada N dias, começa em, até (opcional). Guarda `lead.followup`
+({intervalo, ate, ativo, terminou}) e uma tarefa `followup:true` na jornada do lead (cria `jornada` sem modelo se
+precisar). Só o próximo fica aberto; ao concluir (no lead ou na Agenda) nasce o seguinte contando do dia em que foi
+feito; passou da data final, para. Desfazer o "feito" apaga o seguinte. Trocar de modelo mantém os follow-ups.
