@@ -159,6 +159,10 @@
     box-shadow:0 0 0 3px var(--primary-light);
   }
   .form-group textarea{resize:vertical;min-height:70px;}
+  /* celular nao tem o canto de arrastar: botao pra ampliar o campo de observacoes */
+  .obs-ampliar{display:none;margin-top:6px;}
+  @media (max-width:700px){ .obs-ampliar{display:inline-block;} }
+  .form-group textarea.obs-grande{height:55vh;min-height:55vh;}
   .login-error{
     background:var(--danger-bg);
     color:var(--danger);
@@ -9083,7 +9087,7 @@
               '<button type="button" class="btn-icon" id="leadAddEtiquetaBtn">+ Criar</button>'+
             '</div></div>'+
           atalhos+
-          '<div class="form-group full"><label>Observações</label><textarea id="l_observacoes" placeholder="O que conversaram, contexto, o que ela busca...">'+esc(l.observacoes||'')+'</textarea></div>'+
+          '<div class="form-group full"><label>Observações</label><textarea id="l_observacoes" placeholder="O que conversaram, contexto, o que ela busca...">'+esc(l.observacoes||'')+'</textarea><button type="button" class="btn-icon obs-ampliar" id="l_obsAmpliar">Ampliar texto</button></div>'+
         '</div>'+
         (novo ? '' : leadJornadaSectionHtml(l))+
       '</div>'+
@@ -9371,6 +9375,13 @@
     // botao proprio porque no celular o campo de data nao oferece "limpar"
     document.querySelectorAll('[data-lead-limpar]').forEach(function(b){
       b.addEventListener('click', function(){ document.getElementById(this.getAttribute('data-lead-limpar')).value = ''; });
+    });
+    var obsAmpliar = document.getElementById('l_obsAmpliar');
+    if(obsAmpliar) obsAmpliar.addEventListener('click', function(){
+      var campo = document.getElementById('l_observacoes');
+      var grande = campo.classList.toggle('obs-grande');
+      this.textContent = grande ? 'Reduzir texto' : 'Ampliar texto';
+      if(grande) campo.scrollIntoView({ block:'nearest' });
     });
     var etapaSelect = document.getElementById('l_etapa');
     if(etapaSelect){
