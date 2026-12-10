@@ -7516,6 +7516,27 @@
     root.querySelectorAll('.lead-card').forEach(function(card){
       card.setAttribute('draggable', 'false');
       var timer = null, inicio = null, ativo = false, fantasma = null, dx = 0, dy = 0, dedo = null, loop = null;
+      var idDedo = null, pan = null; // pan = segundo dedo arrastando o quadro enquanto o primeiro segura o card
+      function toqueDe(lista, id){ for(var i = 0; i < lista.length; i++) if(lista[i].identifier === id) return lista[i]; return null; }
+      function panInicio(e){
+        for(var i = 0; i < e.changedTouches.length; i++){
+          var t = e.changedTouches[i];
+          if(t.identifier !== idDedo && !pan) pan = { id: t.identifier, x: t.clientX, y: t.clientY };
+        }
+        e.preventDefault(); // sem zoom de pinça
+      }
+      function panMove(e){
+        if(!pan) return;
+        e.preventDefault();
+        var t = toqueDe(e.touches, pan.id);
+        if(!t) return;
+        quadro.scrollLeft -= (t.clientX - pan.x);
+        window.scrollBy(0, -(t.clientY - pan.y));
+        pan.x = t.clientX; pan.y = t.clientY;
+        posicionar();
+      }
+      function panFim(e){ if(pan && toqueDe(e.changedTouches, pan.id)) pan = null; }
+      function semGesto(e){ e.preventDefault(); }
       function cancelarEspera(){ clearTimeout(timer); timer = null; card.classList.remove('segurando'); }
       function colunaSob(x, y){
         var el = document.elementFromPoint(x, y);
@@ -7569,10 +7590,21 @@
         dedo = { x: inicio.x, y: inicio.y };
         posicionar();
         loop = setInterval(rolar, 16);
+        document.addEventListener('touchstart', panInicio, { passive: false });
+        document.addEventListener('touchmove', panMove, { passive: false });
+        document.addEventListener('touchend', panFim);
+        document.addEventListener('touchcancel', panFim);
+        document.addEventListener('gesturestart', semGesto, { passive: false });
       }
       function soltar(cancelou){
         ativo = false;
         clearInterval(loop);
+        pan = null;
+        document.removeEventListener('touchstart', panInicio, { passive: false });
+        document.removeEventListener('touchmove', panMove, { passive: false });
+        document.removeEventListener('touchend', panFim);
+        document.removeEventListener('touchcancel', panFim);
+        document.removeEventListener('gesturestart', semGesto, { passive: false });
         document.body.classList.remove('arrastando-card');
         if(fantasma) fantasma.remove();
         fantasma = null;
@@ -7590,11 +7622,12 @@
       card.addEventListener('touchstart', function(e){
         if(e.touches.length !== 1 || (e.target.closest && e.target.closest('a,button,[data-stop]'))) return;
         inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        idDedo = e.touches[0].identifier;
         card.classList.add('segurando');
         timer = setTimeout(levantar, 300);
       }, { passive: true });
       card.addEventListener('touchmove', function(e){
-        var t = e.touches[0];
+        var t = toqueDe(e.touches, idDedo) || e.touches[0];
         if(timer){
           // mexeu antes de levantar: e rolagem normal
           if(Math.abs(t.clientX - inicio.x) + Math.abs(t.clientY - inicio.y) > 10) cancelarEspera();
@@ -7602,6 +7635,7 @@
         }
         if(!ativo) return;
         e.preventDefault();
+        if(!toqueDe(e.touches, idDedo)) return;
         dedo = { x: t.clientX, y: t.clientY };
         posicionar();
       }, { passive: false });
@@ -7609,6 +7643,7 @@
         if(timer){ cancelarEspera(); return; }
         if(!ativo) return;
         e.preventDefault(); // nao deixa o toque virar clique (abrir o lead)
+        if(!toqueDe(e.changedTouches, idDedo)) return; // so solta quando o dedo do card sai
         soltar(false);
       });
       card.addEventListener('touchcancel', function(){
