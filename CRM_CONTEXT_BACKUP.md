@@ -1741,3 +1741,9 @@ Equipe > Funcionários, padrão desligado). Conta ações de leads/parcerias (ho
 Aviso no celular: `sw.js` + `functions/push.js` (`pushDiario`, 00:01 São Paulo, web-push/VAPID, inscrições em
 `pushInscricoes`, só admin). Em 09/12 criado o secret `VAPID_PRIVATE`; chave pública em `VAPID_PUBLIC` (index.html e push.js);
 `pushDiario` e rules publicados. Falta o Ângelo tocar em "Ativar avisos neste aparelho" no iPhone.
+
+### Leads: arrastar no celular estilo Trello (09/12/2026)
+`bindLeadArrastarToque` (só toque): segura 0,3s → card levanta (fantasma inclinado) e deixa uma vaga tracejada;
+borda do quadro faz rolar para o lado (página para cima/baixo); solta e o card entra na posição exata
+(`moverLeadParaEtapa(id, etapa, ordem)`). Toque rápido abre o lead; deslizar sem segurar rola o quadro. O
+puxar-para-atualizar ignora o gesto enquanto há card sendo arrastado. Computador segue no arraste nativo.

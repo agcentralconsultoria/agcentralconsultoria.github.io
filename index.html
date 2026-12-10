@@ -261,6 +261,13 @@
   }
   .lead-card:hover{border-color:var(--primary);}
   .lead-card.dragging{opacity:.4;cursor:grabbing;}
+  /* Arrastar no celular, estilo Trello (12/2026): segura, o card levanta e segue o dedo */
+  @media (pointer:coarse){ .lead-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;} }
+  .lead-card.segurando{transform:scale(.97);transition:transform .15s ease;}
+  .lead-card.lead-card-vaga{background:var(--panel);border:2px dashed var(--primary);box-shadow:none;}
+  .lead-card.lead-card-vaga > *{visibility:hidden;}
+  .lead-card-fantasma{position:fixed;z-index:9999;pointer-events:none;margin:0;
+    transform:rotate(3deg) scale(1.04);box-shadow:0 14px 30px rgba(0,0,0,.28);border-color:var(--primary);opacity:.97;}
   .lead-card-nome{font-size:13.5px;font-weight:700;color:var(--text);margin-bottom:5px;line-height:1.3;}
   .lead-card-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
   .lead-temp{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;}
@@ -7495,6 +7502,121 @@
           refreshLeadKanban();
         });
     });
+    bindLeadArrastarToque(root);
+  }
+  /* Arrastar no celular, igual ao Trello (pedido do Angelo, 12/2026). O arraste nativo do
+     navegador no toque e travado, entao aqui e feito na mao: segura ~0,3s, o card levanta e
+     segue o dedo, a vaga mostra onde ele vai cair, e encostar na borda faz o quadro andar
+     sozinho pro lado (ou a pagina pra cima/baixo). Toque rapido continua abrindo o lead e
+     deslizar sem segurar continua rolando o quadro. Computador segue no arraste normal. */
+  function bindLeadArrastarToque(root){
+    if(!window.matchMedia('(pointer: coarse)').matches) return;
+    var quadro = root.querySelector('.lead-kanban');
+    if(!quadro) return;
+    root.querySelectorAll('.lead-card').forEach(function(card){
+      card.setAttribute('draggable', 'false');
+      var timer = null, inicio = null, ativo = false, fantasma = null, dx = 0, dy = 0, dedo = null, loop = null;
+      function cancelarEspera(){ clearTimeout(timer); timer = null; card.classList.remove('segurando'); }
+      function colunaSob(x, y){
+        var el = document.elementFromPoint(x, y);
+        return el && el.closest ? el.closest('#leadKanbanRoot .lead-col') : null;
+      }
+      function posicionar(){
+        if(!dedo) return;
+        fantasma.style.left = (dedo.x - dx) + 'px';
+        fantasma.style.top = (dedo.y - dy) + 'px';
+        var col = colunaSob(dedo.x, dedo.y);
+        if(!col) return;
+        root.querySelectorAll('.lead-col').forEach(function(c){ c.classList.toggle('drag-target', c === col); });
+        var lista = col.querySelector('.lead-cards');
+        var vazio = lista.querySelector('.lead-empty-col'); if(vazio) vazio.style.display = 'none';
+        var antes = null;
+        lista.querySelectorAll('.lead-card').forEach(function(c){
+          if(antes || c === card) return;
+          var r = c.getBoundingClientRect();
+          if(dedo.y < r.top + r.height/2) antes = c;
+        });
+        if(antes){ if(card.nextSibling !== antes || card.parentNode !== lista) lista.insertBefore(card, antes); }
+        else if(card.parentNode !== lista || lista.lastElementChild !== card) lista.appendChild(card);
+      }
+      function rolar(){
+        if(!ativo) return;
+        if(dedo){
+          var r = quadro.getBoundingClientRect(), borda = 48, v = 0;
+          // mais perto da borda = mais rapido (como no Trello), sem disparar
+          if(dedo.x > r.right - borda) v = Math.min(10, (dedo.x - (r.right - borda)) / 5 + 3);
+          else if(dedo.x < r.left + borda) v = -Math.min(10, ((r.left + borda) - dedo.x) / 5 + 3);
+          if(v) quadro.scrollLeft += v;
+          var h = window.innerHeight, vy = 0;
+          if(dedo.y > h - 70) vy = 10; else if(dedo.y < 90) vy = -10;
+          if(vy) window.scrollBy(0, vy);
+          if(v || vy) posicionar();
+        }
+      }
+      function levantar(){
+        timer = null;
+        ativo = true;
+        card.classList.remove('segurando');
+        document.body.classList.add('arrastando-card');
+        try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
+        var r = card.getBoundingClientRect();
+        dx = inicio.x - r.left; dy = inicio.y - r.top;
+        fantasma = card.cloneNode(true);
+        fantasma.classList.add('lead-card-fantasma');
+        fantasma.style.width = r.width + 'px';
+        document.body.appendChild(fantasma);
+        card.classList.add('lead-card-vaga');
+        dedo = { x: inicio.x, y: inicio.y };
+        posicionar();
+        loop = setInterval(rolar, 16);
+      }
+      function soltar(cancelou){
+        ativo = false;
+        clearInterval(loop);
+        document.body.classList.remove('arrastando-card');
+        if(fantasma) fantasma.remove();
+        fantasma = null;
+        card.classList.remove('lead-card-vaga');
+        root.querySelectorAll('.lead-col').forEach(function(c){ c.classList.remove('drag-target'); });
+        var col = card.closest('.lead-col');
+        var id = parseInt(card.getAttribute('data-lead-id'), 10);
+        var l = getLead(id);
+        if(cancelou || !col || !l){ refreshLeadKanban(); return; }
+        var etapa = col.getAttribute('data-lead-col');
+        var ordem = Array.prototype.map.call(col.querySelectorAll('.lead-cards .lead-card'), function(c){ return parseInt(c.getAttribute('data-lead-id'), 10); });
+        if(etapa !== l.etapa) moverLeadParaEtapa(id, etapa, ordem);
+        else { reorderLeadsInEtapa(ordem); refreshLeadKanban(); }
+      }
+      card.addEventListener('touchstart', function(e){
+        if(e.touches.length !== 1 || (e.target.closest && e.target.closest('a,button,[data-stop]'))) return;
+        inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        card.classList.add('segurando');
+        timer = setTimeout(levantar, 300);
+      }, { passive: true });
+      card.addEventListener('touchmove', function(e){
+        var t = e.touches[0];
+        if(timer){
+          // mexeu antes de levantar: e rolagem normal
+          if(Math.abs(t.clientX - inicio.x) + Math.abs(t.clientY - inicio.y) > 10) cancelarEspera();
+          return;
+        }
+        if(!ativo) return;
+        e.preventDefault();
+        dedo = { x: t.clientX, y: t.clientY };
+        posicionar();
+      }, { passive: false });
+      card.addEventListener('touchend', function(e){
+        if(timer){ cancelarEspera(); return; }
+        if(!ativo) return;
+        e.preventDefault(); // nao deixa o toque virar clique (abrir o lead)
+        soltar(false);
+      });
+      card.addEventListener('touchcancel', function(){
+        if(timer){ cancelarEspera(); return; }
+        if(ativo) soltar(true);
+      });
+      card.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    });
   }
   function reorderLeadsInEtapa(orderedIds){
     orderedIds.forEach(function(id, idx){
@@ -7503,7 +7625,7 @@
     });
     saveCaptacao();
   }
-  function moverLeadParaEtapa(id, etapa){
+  function moverLeadParaEtapa(id, etapa, ordemNova){
     var l = getLead(id);
     if(!l || l.etapa === etapa) return;
     var anterior = l.etapa;
@@ -7518,6 +7640,8 @@
     // ordem no fim da coluna nova
     var naEtapa = state.captacao.leads.filter(function(x){ return x.etapa === etapa && x.id !== id; });
     l.ordem = naEtapa.reduce(function(m,x){ return Math.max(m, x.ordem||0); }, -1) + 1;
+    // arraste no celular: entra exatamente na posicao em que foi solto
+    if(Array.isArray(ordemNova)) ordemNova.forEach(function(lid, idx){ var x = getLead(lid); if(x) x.ordem = idx; });
     saveCaptacao();
     refreshLeadKanban();
     if(etapa === 'fechado' && anterior !== 'fechado'){
@@ -14862,6 +14986,7 @@
     }, { passive:true });
     document.addEventListener('touchmove', function(e){
       if(!inicio) return;
+      if(document.body.classList.contains('arrastando-card')){ esconder(); return; }
       var dx = e.touches[0].clientX - inicio.x, dy = e.touches[0].clientY - inicio.y;
       // arrasto de lado (quadros) ou pra cima nao conta
       if(e.touches.length > 1 || (puxado === 0 && (Math.abs(dx) > Math.abs(dy) || dy < 0)) && Math.abs(dx) + Math.abs(dy) > 12){ esconder(); return; }
