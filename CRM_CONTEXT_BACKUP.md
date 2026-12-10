@@ -1749,3 +1749,7 @@ borda do quadro faz rolar para o lado (página para cima/baixo); solta e o card 
 puxar-para-atualizar ignora o gesto enquanto há card sendo arrastado. Computador segue no arraste nativo.
 Segundo dedo (10/12/2026): com o card levantado, outro dedo arrasta o quadro para o lado (e a página para
 cima/baixo), 1:1; zoom de pinça bloqueado durante o arraste. Tirar o segundo dedo não solta o card.
+
+Modelos de Jornada de LEAD removidos do código (10/12/2026, pedido do Ângelo: o follow-up substitui).
+Parcerias continuam com os modelos delas. Ações já criadas em leads continuam em "Ações deste lead"
+(botão "Apagar ações"). Os modelos salvos em crmData/captacaoTemplates ficaram no banco, sem uso. Não recriar.

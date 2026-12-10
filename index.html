@@ -1840,8 +1840,6 @@
     captacao: null,
     captacaoTemplates: null,
     leadJornadaExpanded: {},   // tarefas abertas no detalhe do lead
-    leadModelosCollapsed: true,
-    leadModeloAberto: {},      // modelos expandidos no editor
     agendaCollapsedPessoas: {},
     agendaMostrarProximos: false,
     comunidadeView: 'lista',
@@ -2909,35 +2907,6 @@
   function saveCaptacaoTemplates(){
     eqEnfileirar('captacaoTemplates', function(){ return eqSalvarDocAgora('captacaoTemplates'); });
   }
-  function getLeadTemplate(id){
-    if(!state.captacaoTemplates) return null;
-    return state.captacaoTemplates.lead.filter(function(m){ return m.id === id; })[0] || null;
-  }
-  /* Aplica um modelo a um lead: as acoes viram tarefas com data real, contando a partir
-     da data de inicio. Diferente da Jornada do Paciente, aqui a data NAO e empurrada pra
-     dia util — vender em fim de semana e normal, e adiar pra segunda so atrasaria o
-     contato de graca. */
-  function aplicarJornadaLead(lead, modeloId, dataInicio){
-    var modelo = getLeadTemplate(modeloId);
-    if(!modelo) return false;
-    var followups = (lead.jornada && lead.jornada.tarefas || []).filter(function(t){ return t.followup; });
-    lead.jornada = {
-      modeloId: modelo.id,
-      modeloNome: modelo.nome,
-      dataInicio: dataInicio,
-      tarefas: modelo.acoes.map(function(a, idx){
-        return {
-          id: idx, nome: a.nome, canal: a.canal || 'outro',
-          dataAlvo: addDaysIso(dataInicio, a.dia || 0),
-          concluido: false, dataConclusao: null, observacao: '',
-          arquivado: false, ordem: idx
-        };
-      })
-    };
-    // o follow-up repetido nao se perde ao trocar de modelo
-    followups.forEach(function(t, i){ t.id = lead.jornada.tarefas.length; t.ordem = t.id; lead.jornada.tarefas.push(t); });
-    return true;
-  }
   /* Follow-up repetido (12/2026): "a cada N dias, ate X". Fica so o proximo na lista; ao
      concluir, nasce o seguinte contando a partir do dia em que foi feito. */
   function proximoFollowupDoLead(l, t){
@@ -2972,7 +2941,7 @@
     if(!state.captacaoTemplates) return null;
     return state.captacaoTemplates.parceria.filter(function(m){ return m.id === id; })[0] || null;
   }
-  /* Mesma logica de aplicarJornadaLead — reaproveita o motor, so troca o modelo de origem. */
+  /* Aplica um modelo de parceria: as acoes viram tarefas com data a partir do inicio. */
   function aplicarJornadaParceria(parceria, modeloId, dataInicio){
     var modelo = getParceriaTemplate(modeloId);
     if(!modelo) return false;
@@ -7290,16 +7259,7 @@
           (etiquetaOpts.length ? filterChipHtml('leadEtiquetaFilter', 'Etiqueta', 'Todas', etiquetaOpts) : '')+
         '</div>'+
       '</div>'+
-      '<div id="leadKanbanRoot">'+leadKanbanHtml(monthKey)+'</div>'+
-      '<div class="section-header-row" style="margin-top:30px;">'+
-        '<h2 class="section-title">Modelos de Jornada de Lead</h2>'+
-        '<button class="info-icon-btn" type="button" data-info-toggle="info-lead-modelos">i</button>'+
-        '<button class="btn-icon" type="button" id="leadModelosToggleBtn" style="margin-left:auto;">'+(state.leadModelosCollapsed?'Mostrar':'Recolher')+'</button>'+
-      '</div>'+
-      '<div class="info-popover" id="info-lead-modelos">Os modelos que você aplica nos leads. O número em cada ação é quantos dias depois do início da jornada ela cai — Dia 0 é o próprio dia. Editar aqui muda o modelo pros próximos leads; quem já recebeu a jornada mantém a versão dele, sem ser afetado.</div>'+
-      '<div class="card" style="padding:16px;margin-bottom:32px;'+(state.leadModelosCollapsed?'display:none;':'')+'" id="leadModelosCard">'+
-        '<div id="leadModelosRoot">'+leadModelosHtml()+'</div>'+
-      '</div>';
+      '<div id="leadKanbanRoot">'+leadKanbanHtml(monthKey)+'</div>';
   }
 
   /* ---------- Parcerias: lista + jornada de manutencao ---------- */
@@ -9033,153 +8993,6 @@
       '<div id="captacaoIndicadoresRoot">'+captacaoIndicadoresHtml()+'</div>';
   }
 
-  /* ---------- Editor de Modelos de Jornada de Lead ----------
-     Mexer aqui muda o modelo pros PROXIMOS leads. Quem ja recebeu a jornada mantem a
-     copia dele intacta — mesma regra dos modelos de paciente. */
-  function nextLeadModeloId(){
-    return 'm_' + Date.now() + '_' + Math.floor(Math.random()*1000);
-  }
-  function leadModeloAcaoHtml(modeloId, a, idx){
-    var canalOpts = LEAD_CANAIS.map(function(c){
-      return '<option value="'+c.key+'"'+(c.key===a.canal?' selected':'')+'>'+c.ico+' '+esc(c.label)+'</option>';
-    }).join('');
-    return ''+
-      '<div class="jornada-template-task lead-modelo-acao">'+
-        '<input type="text" class="jornada-template-nome" data-lm-acao-nome="'+idx+'" data-lm-id="'+esc(modeloId)+'" value="'+esc(a.nome||'')+'" placeholder="O que fazer">'+
-        '<input type="number" class="jornada-template-dia" data-lm-acao-dia="'+idx+'" data-lm-id="'+esc(modeloId)+'" value="'+(a.dia||0)+'" min="0" title="Dias após o início da jornada">'+
-        '<select class="jornada-template-fase" data-lm-acao-canal="'+idx+'" data-lm-id="'+esc(modeloId)+'">'+canalOpts+'</select>'+
-        '<button type="button" class="btn-icon btn-danger-outline" data-lm-acao-remove="'+idx+'" data-lm-id="'+esc(modeloId)+'" title="Excluir esta ação">×</button>'+
-      '</div>';
-  }
-  function leadModeloHtml(m){
-    var aberto = !!state.leadModeloAberto[m.id];
-    var acoes = aberto ? m.acoes.map(function(a,i){ return leadModeloAcaoHtml(m.id, a, i); }).join('') : '';
-    return ''+
-      '<div class="ficha-treino-item">'+
-        '<div class="ficha-treino-header" style="cursor:default;">'+
-          '<button type="button" class="ficha-treino-summary" data-lm-toggle="'+esc(m.id)+'" style="background:none;border:none;font-family:inherit;font-size:13.5px;text-align:left;cursor:pointer;color:var(--text);">'+
-            (aberto?'▴':'▾')+' '+esc(m.nome)+'</button>'+
-          '<span class="badge badge-gray">'+m.acoes.length+' '+(m.acoes.length===1?'ação':'ações')+'</span>'+
-          '<button type="button" class="btn-icon" data-lm-duplicar="'+esc(m.id)+'">Duplicar</button>'+
-          '<button type="button" class="btn-icon btn-danger-outline" data-lm-remover="'+esc(m.id)+'">Excluir</button>'+
-        '</div>'+
-        (aberto ? ''+
-          '<div class="ficha-treino-body">'+
-            '<div class="mini-label" style="text-align:left;margin-top:10px;">Nome do modelo</div>'+
-            '<input type="text" class="dieta-variacao-nome" data-lm-nome="'+esc(m.id)+'" value="'+esc(m.nome)+'" placeholder="Ex: Lead Quente">'+
-            '<div class="mini-label" style="text-align:left;margin-top:10px;">Ações — o número é quantos dias depois do início da jornada</div>'+
-            acoes+
-            '<button type="button" class="btn-icon" data-lm-acao-add="'+esc(m.id)+'" style="width:100%;margin-top:4px;">+ Adicionar ação</button>'+
-          '</div>' : '')+
-      '</div>';
-  }
-  function leadModelosHtml(){
-    var lista = state.captacaoTemplates ? state.captacaoTemplates.lead : [];
-    if(!lista.length){
-      return '<div class="empty-state" style="padding:20px;">Nenhum modelo. Crie o primeiro abaixo.</div>'+
-             '<button type="button" class="btn-icon" id="leadModeloNovoBtn" style="width:100%;">+ Novo modelo</button>';
-    }
-    return lista.map(leadModeloHtml).join('')+
-      '<button type="button" class="btn-icon" id="leadModeloNovoBtn" style="width:100%;margin-top:8px;">+ Novo modelo</button>';
-  }
-  function refreshLeadModelos(){
-    var root = document.getElementById('leadModelosRoot');
-    if(!root) return;
-    root.innerHTML = leadModelosHtml();
-    bindLeadModelosEvents();
-  }
-  function bindLeadModelosEvents(){
-    var root = document.getElementById('leadModelosRoot');
-    if(!root) return;
-    function modeloDe(el){ return getLeadTemplate(el.getAttribute('data-lm-id') || el.getAttribute('data-lm-toggle')); }
-    root.querySelectorAll('[data-lm-toggle]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var id = this.getAttribute('data-lm-toggle');
-        state.leadModeloAberto[id] = !state.leadModeloAberto[id];
-        refreshLeadModelos();
-      });
-    });
-    root.querySelectorAll('[data-lm-nome]').forEach(function(el){
-      el.addEventListener('blur', function(){
-        var m = getLeadTemplate(this.getAttribute('data-lm-nome'));
-        if(m){ m.nome = this.value.trim() || 'Sem nome'; saveCaptacaoTemplates(); refreshLeadModelos(); }
-      });
-    });
-    root.querySelectorAll('[data-lm-acao-nome]').forEach(function(el){
-      el.addEventListener('blur', function(){
-        var m = modeloDe(this); if(!m) return;
-        m.acoes[parseInt(this.getAttribute('data-lm-acao-nome'),10)].nome = this.value.trim() || 'Sem nome';
-        saveCaptacaoTemplates();
-      });
-    });
-    root.querySelectorAll('[data-lm-acao-dia]').forEach(function(el){
-      el.addEventListener('change', function(){
-        var m = modeloDe(this); if(!m) return;
-        var v = parseInt(this.value,10);
-        m.acoes[parseInt(this.getAttribute('data-lm-acao-dia'),10)].dia = isNaN(v) || v < 0 ? 0 : v;
-        saveCaptacaoTemplates();
-      });
-    });
-    root.querySelectorAll('[data-lm-acao-canal]').forEach(function(el){
-      el.addEventListener('change', function(){
-        var m = modeloDe(this); if(!m) return;
-        m.acoes[parseInt(this.getAttribute('data-lm-acao-canal'),10)].canal = this.value;
-        saveCaptacaoTemplates();
-      });
-    });
-    root.querySelectorAll('[data-lm-acao-remove]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var m = modeloDe(this); if(!m) return;
-        m.acoes.splice(parseInt(this.getAttribute('data-lm-acao-remove'),10), 1);
-        saveCaptacaoTemplates();
-        refreshLeadModelos();
-      });
-    });
-    root.querySelectorAll('[data-lm-acao-add]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var m = getLeadTemplate(this.getAttribute('data-lm-acao-add')); if(!m) return;
-        var ultimoDia = m.acoes.length ? (m.acoes[m.acoes.length-1].dia || 0) : 0;
-        m.acoes.push({ nome:'Nova ação', dia: ultimoDia, canal:'whatsapp' });
-        saveCaptacaoTemplates();
-        refreshLeadModelos();
-      });
-    });
-    root.querySelectorAll('[data-lm-duplicar]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var m = getLeadTemplate(this.getAttribute('data-lm-duplicar')); if(!m) return;
-        var copia = { id: nextLeadModeloId(), nome: m.nome + ' (cópia)', isDefault: false,
-                      acoes: JSON.parse(JSON.stringify(m.acoes)) };
-        state.captacaoTemplates.lead.push(copia);
-        state.leadModeloAberto[copia.id] = true;
-        saveCaptacaoTemplates();
-        refreshLeadModelos();
-        showToast('Modelo duplicado.', 'success');
-      });
-    });
-    root.querySelectorAll('[data-lm-remover]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var id = this.getAttribute('data-lm-remover');
-        var m = getLeadTemplate(id); if(!m) return;
-        if(!confirm('Excluir o modelo "'+m.nome+'"? Os leads que já receberam essa jornada não são afetados.')) return;
-        state.captacaoTemplates.lead = state.captacaoTemplates.lead.filter(function(x){ return x.id !== id; });
-        saveCaptacaoTemplates();
-        refreshLeadModelos();
-        showToast('Modelo excluído.', 'success');
-      });
-    });
-    var novoBtn = document.getElementById('leadModeloNovoBtn');
-    if(novoBtn){
-      novoBtn.addEventListener('click', function(){
-        var novo = { id: nextLeadModeloId(), nome:'Novo modelo', isDefault:false,
-                     acoes:[{ nome:'Primeiro contato', dia:0, canal:'whatsapp' }] };
-        state.captacaoTemplates.lead.push(novo);
-        state.leadModeloAberto[novo.id] = true;
-        saveCaptacaoTemplates();
-        refreshLeadModelos();
-      });
-    }
-  }
-
   /* ---------- Modal do Lead ---------- */
   function abrirLead(id){
     state.leadEditId = id; // null = novo
@@ -9326,21 +9139,7 @@
     return leadFollowupHtml(l) + leadJornadaSectionBaseHtml(l);
   }
   function leadJornadaSectionBaseHtml(l){
-    var opts = (state.captacaoTemplates ? state.captacaoTemplates.lead : []).map(function(m){
-      return '<option value="'+esc(m.id)+'">'+esc(m.nome)+'</option>';
-    }).join('');
-    if(!l.jornada){
-      return ''+
-        '<div class="profile-section" style="margin-top:18px;">'+
-          '<h3>Jornada do Lead</h3>'+
-          '<div class="mini-label" style="text-align:left;margin-bottom:8px;">Escolha um modelo pra gerar as ações com datas. Depois de aplicado, dá pra ajustar tudo só neste lead — o modelo não muda.</div>'+
-          '<div class="jornada-select-row">'+
-            '<div><div class="mini-label">Modelo</div><select id="leadJornadaModelo" class="filter-select" style="width:100%;">'+opts+'</select></div>'+
-            '<div><div class="mini-label">Começar em</div><input type="date" id="leadJornadaInicio" value="'+todayISODate()+'"></div>'+
-          '</div>'+
-          '<button type="button" class="btn btn-secondary" id="leadJornadaAplicarBtn" style="margin-top:8px;">Aplicar jornada</button>'+
-        '</div>';
-    }
+    if(!l.jornada) return '';
     var tarefas = l.jornada.tarefas.filter(function(t){ return !t.arquivado; })
       .slice().sort(function(a,b){
         var da = a.dataAlvo ? diasParaVencer(a.dataAlvo) : Infinity;
@@ -9357,11 +9156,11 @@
     return ''+
       '<div class="profile-section" style="margin-top:18px;">'+
         '<div class="section-header-row" style="margin-bottom:8px;">'+
-          '<h3 style="margin:0;">Jornada do Lead</h3>'+
+          '<h3 style="margin:0;">Ações deste lead</h3>'+
           '<span class="badge '+(pct>=100?'badge-success':pct>=50?'badge-warning':'badge-gray')+'">'+feitas+'/'+total+' ('+pct+'%)</span>'+
-          '<button type="button" class="btn-icon btn-danger-outline" id="leadJornadaRemoverBtn" style="margin-left:auto;">Remover jornada</button>'+
+          '<button type="button" class="btn-icon btn-danger-outline" id="leadJornadaRemoverBtn" style="margin-left:auto;">Apagar ações</button>'+
         '</div>'+
-        '<div class="mini-label" style="text-align:left;margin-bottom:8px;">Modelo "'+esc(l.jornada.modeloNome)+'", iniciada em '+formatDate(l.jornada.dataInicio)+'. Clique numa ação pra editar só neste lead.</div>'+
+        '<div class="mini-label" style="text-align:left;margin-bottom:8px;">Marque quando fizer. Clique numa ação pra editar.</div>'+
         '<div id="leadTarefasRoot">'+linhas+'</div>'+
         '<button type="button" class="btn-icon" id="leadTaskAddBtn" style="width:100%;margin-top:8px;">+ Acrescentar ação</button>'+
       '</div>';
@@ -9419,26 +9218,15 @@
   }
   function bindLeadJornadaEvents(l){
     bindLeadFollowupEvents(l);
-    var aplicar = document.getElementById('leadJornadaAplicarBtn');
-    if(aplicar){
-      aplicar.addEventListener('click', function(){
-        var modeloId = document.getElementById('leadJornadaModelo').value;
-        var inicio = document.getElementById('leadJornadaInicio').value || todayISODate();
-        if(!aplicarJornadaLead(l, modeloId, inicio)){ alert('Modelo não encontrado.'); return; }
-        saveCaptacao();
-        refreshLeadModalJornada();
-        showToast('Jornada aplicada com '+l.jornada.tarefas.length+' ações.', 'success');
-      });
-    }
     var remover = document.getElementById('leadJornadaRemoverBtn');
     if(remover){
       remover.addEventListener('click', function(){
-        if(!confirm('Remover a jornada deste lead? As ações serão apagadas'+(l.followup && l.followup.ativo ? ' e o follow-up repetido será parado' : '')+'. Essa ação não pode ser desfeita.')) return;
+        if(!confirm('Apagar todas as ações deste lead? Elas serão apagadas'+(l.followup && l.followup.ativo ? ' e o follow-up repetido será parado' : '')+'. Essa ação não pode ser desfeita.')) return;
         delete l.jornada;
         delete l.followup;
         saveCaptacao();
         refreshLeadModalJornada();
-        showToast('Jornada removida.', 'success');
+        showToast('Ações apagadas.', 'success');
       });
     }
     var addBtn = document.getElementById('leadTaskAddBtn');
@@ -10140,15 +9928,6 @@
         refreshLeadKanban();
       }
     });
-    var modelosToggle = document.getElementById('leadModelosToggleBtn');
-    if(modelosToggle){
-      modelosToggle.addEventListener('click', function(){
-        state.leadModelosCollapsed = !state.leadModelosCollapsed;
-        document.getElementById('leadModelosCard').style.display = state.leadModelosCollapsed ? 'none' : '';
-        this.textContent = state.leadModelosCollapsed ? 'Mostrar' : 'Recolher';
-      });
-    }
-    bindLeadModelosEvents();
     bindLeadKanbanEvents();
   }
 
