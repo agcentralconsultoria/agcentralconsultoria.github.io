@@ -1759,3 +1759,5 @@ Aviso diário (sino no celular): passou de 00h para 8h (America/Sao_Paulo), pedi
 Campos de busca (classe .search-input): X à direita apaga o texto (CSS :placeholder-shown + um listener global). Campo de busca novo: usar a classe e um placeholder, e ouvir o evento input.
 
 Carregamento lento no app do celular (13/12/2026, até ~1 min em "Carregando"): troquei o Firestore completo pelo firebase-firestore-lite (mesmas funções; cada leitura vira um pedido HTTPS simples, sem a conexão contínua que trava no iPhone). Teste sem login: resposta do banco em ~0,2s. Se der problema, voltar a linha do import para firebase-firestore.js.
+
+Leads no computador (13/12/2026): funil usa a largura toda e as 6 colunas se ajustam (min 160px), sem cortar; respiro no topo pro sino não cobrir o "+ Novo Lead". Só acima de 900px.
