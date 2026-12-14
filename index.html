@@ -261,6 +261,10 @@
   .etapa-fechado .dot{background:var(--success);}
   .etapa-sem-avanco .dot{background:var(--danger);}
   .lead-cards{min-height:40px;}
+  /* Rolagem estilo Trello (12/2026): cada coluna rola sozinha; titulo, busca e filtros ficam
+     parados. A altura (--lead-cards-h) e calculada pela tela em ajustarAlturaLeads(). */
+  .lead-kanban .lead-cards{max-height:var(--lead-cards-h,none);overflow-y:auto;overscroll-behavior:contain;}
+  .container:has(.lead-kanban){padding-bottom:0;}
   .lead-card{
     background:var(--surface);border:1px solid var(--border);border-radius:9px;
     padding:10px;margin-bottom:7px;cursor:grab;
@@ -7407,6 +7411,17 @@
     }
     bindParceriaModelosEvents();
   }
+  /* Altura das colunas = o que sobra da tela abaixo do titulo das etapas. */
+  function ajustarAlturaLeads(){
+    var quadro = document.querySelector('#leadKanbanRoot .lead-kanban');
+    if(!quadro) return;
+    var lista = quadro.querySelector('.lead-cards');
+    if(!lista) return;
+    var topo = lista.getBoundingClientRect().top + (window.scrollY || document.documentElement.scrollTop);
+    var h = Math.max(220, window.innerHeight - topo - 34);
+    quadro.style.setProperty('--lead-cards-h', h + 'px');
+  }
+  window.addEventListener('resize', function(){ ajustarAlturaLeads(); });
   function refreshLeadKanban(){
     var root = document.getElementById('leadKanbanRoot');
     if(!root) return;
@@ -7421,6 +7436,20 @@
       quadro.scrollLeft = state.leadKanbanScroll || 0;
       quadro.addEventListener('scroll', function(){ state.leadKanbanScroll = this.scrollLeft; });
     }
+    ajustarAlturaLeads();
+    // cada coluna guarda a propria rolagem, pra nao voltar pro topo ao salvar/arrastar
+    if(!state.leadColScroll) state.leadColScroll = {};
+    document.querySelectorAll('#leadKanbanRoot .lead-col').forEach(function(col){
+      var k = col.getAttribute('data-lead-col'), lista = col.querySelector('.lead-cards');
+      if(!lista) return;
+      lista.scrollTop = state.leadColScroll[k] || 0;
+      lista.addEventListener('scroll', function(){ state.leadColScroll[k] = this.scrollTop; });
+      // computador: arrastando um card perto do topo/fundo da coluna, ela rola sozinha
+      lista.addEventListener('dragover', function(e){
+        var r = this.getBoundingClientRect();
+        if(e.clientY > r.bottom - 50) this.scrollTop += 12; else if(e.clientY < r.top + 40) this.scrollTop -= 12;
+      });
+    });
     var root = document.getElementById('leadKanbanRoot');
     if(!root) return;
     var arrastando = null;
@@ -7504,7 +7533,7 @@
         var t = toqueDe(e.touches, pan.id);
         if(!t) return;
         quadro.scrollLeft -= (t.clientX - pan.x);
-        window.scrollBy(0, -(t.clientY - pan.y));
+        rolarVertical(-(t.clientY - pan.y), dedo ? dedo.x : t.clientX, dedo ? dedo.y : t.clientY);
         pan.x = t.clientX; pan.y = t.clientY;
         posicionar();
       }
@@ -7514,6 +7543,12 @@
       function colunaSob(x, y){
         var el = document.elementFromPoint(x, y);
         return el && el.closest ? el.closest('#leadKanbanRoot .lead-col') : null;
+      }
+      // rolagem de cima/baixo vai pra lista da coluna sob o dedo (cada coluna rola sozinha)
+      function rolarVertical(v, x, y){
+        var col = colunaSob(x, y), lista = col ? col.querySelector('.lead-cards') : null;
+        if(lista && lista.scrollHeight > lista.clientHeight) lista.scrollTop += v;
+        else window.scrollBy(0, v);
       }
       function posicionar(){
         if(!dedo) return;
@@ -7541,9 +7576,9 @@
           if(dedo.x > r.right - borda) v = Math.min(10, (dedo.x - (r.right - borda)) / 5 + 3);
           else if(dedo.x < r.left + borda) v = -Math.min(10, ((r.left + borda) - dedo.x) / 5 + 3);
           if(v) quadro.scrollLeft += v;
-          var h = window.innerHeight, vy = 0;
-          if(dedo.y > h - 70) vy = 10; else if(dedo.y < 90) vy = -10;
-          if(vy) window.scrollBy(0, vy);
+          var colR = colunaSob(dedo.x, dedo.y), lr = colR ? colR.querySelector('.lead-cards').getBoundingClientRect() : { top:90, bottom:window.innerHeight - 70 }, vy = 0;
+          if(dedo.y > lr.bottom - 50) vy = 10; else if(dedo.y < lr.top + 40) vy = -10;
+          if(vy) rolarVertical(vy, dedo.x, dedo.y);
           if(v || vy) posicionar();
         }
       }

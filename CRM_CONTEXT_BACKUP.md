@@ -1762,3 +1762,5 @@ Carregamento lento no app do celular (13/12/2026, até ~1 min em "Carregando"): 
 
 Leads no computador (13/12/2026): funil usa a largura toda e as 6 colunas se ajustam (min 160px), sem cortar; respiro no topo pro sino não cobrir o "+ Novo Lead". Só acima de 900px.
 Ajuste no mesmo dia: o Ângelo achou espremido; colunas voltaram a 250px fixos (todas iguais), funil continua usando a largura toda e desliza de lado.
+
+Leads: rolagem estilo Trello (13/12/2026). Cada coluna rola sozinha (.lead-cards com max-height --lead-cards-h, calculada em ajustarAlturaLeads() pela altura da tela; recalcula no resize). Página não rola, então título das etapas, busca, filtros e "+ Novo Lead" ficam parados. Rolagem de cada coluna guardada em state.leadColScroll. Arraste: no toque, a rolagem automática e o 2º dedo rolam a coluna sob o dedo (rolarVertical); no computador, dragover perto do topo/fundo rola a coluna.
