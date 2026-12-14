@@ -241,14 +241,11 @@
     flex:0 0 250px;background:var(--panel);border:1px solid var(--border);border-radius:10px;
     padding:11px;min-height:120px;
   }
-  /* Tela grande: o funil usa a largura toda e as colunas se ajustam, sem cortar nas laterais.
+  /* Tela grande: o funil usa a largura toda da tela (colunas com a largura de sempre, 250px).
      O respiro no titulo evita o sino/tema por cima do "+ Novo Lead". */
   @media (min-width:901px){
     .container:has(.lead-kanban){max-width:none;}
     .container:has(.lead-kanban) .profile-top{padding-right:100px;}
-    .lead-kanban{gap:10px !important;}
-    .lead-kanban .lead-col{flex:1 1 0;min-width:160px;}
-    .lead-kanban .lead-card{overflow-wrap:anywhere;}
   }
   .lead-col.drag-target{border-color:var(--primary);background:var(--primary-light);}
   .lead-col-header{
