@@ -1,4 +1,4 @@
-// Aviso diario no celular (so o Angelo): a meia-noite de Sao Paulo, resume o que tem pra fazer no dia.
+// Aviso diario no celular (so o Angelo): as 8h de Sao Paulo, resume o que tem pra fazer no dia.
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
@@ -40,7 +40,7 @@ function resumo(captacao, pacientes, hoje) {
 }
 
 exports.pushDiario = onSchedule({
-  schedule: '1 0 * * *', timeZone: 'America/Sao_Paulo', region: REGION, secrets: [VAPID_PRIVATE], timeoutSeconds: 120,
+  schedule: '0 8 * * *', timeZone: 'America/Sao_Paulo', region: REGION, secrets: [VAPID_PRIVATE], timeoutSeconds: 120,
 }, async () => {
   const db = admin.firestore();
   const [capSnap, pacSnap, subs] = await Promise.all([

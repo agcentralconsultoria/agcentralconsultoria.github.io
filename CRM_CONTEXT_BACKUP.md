@@ -1753,3 +1753,5 @@ cima/baixo), 1:1; zoom de pinça bloqueado durante o arraste. Tirar o segundo de
 Modelos de Jornada de LEAD removidos do código (10/12/2026, pedido do Ângelo: o follow-up substitui).
 Parcerias continuam com os modelos delas. Ações já criadas em leads continuam em "Ações deste lead"
 (botão "Apagar ações"). Os modelos salvos em crmData/captacaoTemplates ficaram no banco, sem uso. Não recriar.
+
+Aviso diário (sino no celular): passou de 00h para 8h (America/Sao_Paulo), pedido do Ângelo em 13/12/2026.

@@ -7156,7 +7156,7 @@
             var id = Array.from(new Uint8Array(h)).map(function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
             return mfa.setDoc(mfa.doc(mfa.db, 'pushInscricoes', id), { sub: dados, criadoEm: Date.now(), aparelho: navigator.userAgent.slice(0,120) });
           }).then(function(){
-            return reg.showNotification('Avisos ativados', { body: 'Você será avisado à meia-noite com o que tem para fazer no dia.', icon: 'icons/icon-192.png' });
+            return reg.showNotification('Avisos ativados', { body: 'Você será avisado às 8h com o que tem para fazer no dia.', icon: 'icons/icon-192.png' });
           });
         });
       });
