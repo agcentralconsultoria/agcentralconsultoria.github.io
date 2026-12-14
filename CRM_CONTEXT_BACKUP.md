@@ -1755,3 +1755,5 @@ Parcerias continuam com os modelos delas. Ações já criadas em leads continuam
 (botão "Apagar ações"). Os modelos salvos em crmData/captacaoTemplates ficaram no banco, sem uso. Não recriar.
 
 Aviso diário (sino no celular): passou de 00h para 8h (America/Sao_Paulo), pedido do Ângelo em 13/12/2026.
+
+Campos de busca (classe .search-input): X à direita apaga o texto (CSS :placeholder-shown + um listener global). Campo de busca novo: usar a classe e um placeholder, e ouvir o evento input.

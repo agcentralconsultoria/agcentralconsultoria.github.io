@@ -1185,6 +1185,13 @@
     font-size:14px;font-family:inherit;background:var(--surface);
   }
   .search-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light);}
+  /* X para apagar a busca: aparece so quando ha texto */
+  .search-input:not(:placeholder-shown){
+    padding-right:40px !important;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%239ca3af'/%3E%3Cpath d='M7 7l6 6M13 7l-6 6' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+    background-repeat:no-repeat !important;
+    background-position:right 11px center !important;
+  }
   .filter-select{
     padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:14px;
     font-family:inherit;background:var(--surface);color:var(--text);
@@ -14816,6 +14823,26 @@
     });
     document.addEventListener('touchcancel', esconder);
   }
+  /* Toque no X de qualquer campo de busca: apaga e avisa a tela (mesmo evento de digitar) */
+  function noXDaBusca(e){
+    var c = e.target;
+    return !!(c && c.classList && c.classList.contains('search-input') && c.value &&
+              e.clientX >= c.getBoundingClientRect().right - 40);
+  }
+  document.addEventListener('mousedown', function(e){ if(noXDaBusca(e)) e.preventDefault(); });
+  document.addEventListener('mousemove', function(e){
+    var c = e.target;
+    if(c && c.classList && c.classList.contains('search-input')) c.style.cursor = noXDaBusca(e) ? 'pointer' : '';
+  });
+  document.addEventListener('click', function(e){
+    if(!noXDaBusca(e)) return;
+    var c = e.target, id = c.id;
+    c.value = '';
+    c.dispatchEvent(new Event('input', { bubbles:true }));
+    var atual = id ? document.getElementById(id) : c; // a tela pode ter redesenhado o campo
+    if(atual) atual.focus();
+  });
+
   ligarPuxarParaAtualizar();
   init();
 })();
