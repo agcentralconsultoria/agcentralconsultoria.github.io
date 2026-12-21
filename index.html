@@ -4004,7 +4004,7 @@
     var term = state.jornadaKanbanSearch.trim().toLowerCase();
     var columns = jornadaKanbanColumns().filter(function(col){
       var p = col.patient;
-      if(term && p.nome.toLowerCase().indexOf(term) === -1) return false;
+      if(term && !nomeMatchesBusca(p.nome, term)) return false;
       if(state.jornadaKanbanPrioridadeFilter !== 'todos' && computePrioridade(p) !== state.jornadaKanbanPrioridadeFilter) return false;
       if(state.jornadaKanbanStatusFilter !== 'todos' && renovacaoStatusSimplified(p) !== state.jornadaKanbanStatusFilter) return false;
       return true;
@@ -4401,7 +4401,7 @@
     var term = state.jornadaResumoSearch.trim().toLowerCase();
     var list = state.patients.filter(function(p){
       if(!p.jornada || renovacaoStatus(p) === 'Vencido') return false;
-      if(term && p.nome.toLowerCase().indexOf(term) === -1) return false;
+      if(term && !nomeMatchesBusca(p.nome, term)) return false;
       if(state.jornadaResumoTipoFilter !== 'todos' && p.jornada.tipo !== state.jornadaResumoTipoFilter) return false;
       if(state.jornadaResumoModeloFilter !== 'todos'){
         var modeloNome = p.jornada.modeloNome || defaultVariantLabel(p.jornada.tipo, p.jornada.foco);
@@ -5623,7 +5623,7 @@
     var busca = (m.busca || '').trim();
     return (state.patients || []).filter(function(p){
       if(!m.inativos && renovacaoStatus(p) === 'Vencido') return false;
-      if(busca && !nomeMatchesBusca(p.nome || '', busca) && String(p.email || '').toLowerCase().indexOf(busca.toLowerCase()) === -1) return false;
+      if(busca && !nomeMatchesBusca(p.nome || '', busca) && normalizeNomeBusca(p.email).indexOf(normalizeNomeBusca(busca)) === -1) return false;
       var marcado = m.sel.indexOf(String(p.id)) !== -1;
       if(m.filtro === 'selecionados' && !marcado) return false;
       if(m.filtro === 'nao' && marcado) return false;
@@ -7025,7 +7025,7 @@
     return state.captacao.leads.filter(function(l){
       var mesFechado = l.etapa === 'fechado' ? (l.dataFinalizado ? l.dataFinalizado.slice(0,7) : l.mesFinalizado) : null;
       if(mesFechado && mesFechado < mesAtual) return false;
-      if(termo && (l.nome||'').toLowerCase().indexOf(termo) === -1) return false;
+      if(termo && !nomeMatchesBusca(l.nome, termo)) return false;
       if(state.leadTemperaturaFilter !== 'todos' && l.temperatura !== state.leadTemperaturaFilter) return false;
       if(state.leadEtiquetaFilter !== 'todos' && (l.etiquetas||[]).indexOf(state.leadEtiquetaFilter) === -1) return false;
       return true;
@@ -7284,7 +7284,7 @@
     if(!state.captacao) return [];
     var termo = state.parceriaSearch.trim().toLowerCase();
     return state.captacao.parcerias.filter(function(pa){
-      if(termo && (pa.nome||'').toLowerCase().indexOf(termo) === -1) return false;
+      if(termo && !nomeMatchesBusca(pa.nome, termo)) return false;
       if(state.parceriaEstagioFilter !== 'todos' && pa.estagio !== state.parceriaEstagioFilter) return false;
       return true;
     }).sort(function(a,b){ return (a.nome||'').localeCompare(b.nome||'','pt-BR'); });
@@ -11179,7 +11179,7 @@
       if(!p.jornada) return;
       p.jornada.tarefas.forEach(function(t){
         if(!t.arquivado) return;
-        if(term && p.nome.toLowerCase().indexOf(term) === -1 && t.nome.toLowerCase().indexOf(term) === -1) return;
+        if(term && !nomeMatchesBusca(p.nome, term) && !nomeMatchesBusca(t.nome, term)) return;
         if(!byPatient[p.id]) byPatient[p.id] = { patient: p, tasks: [] };
         byPatient[p.id].tasks.push(t);
       });
@@ -12584,7 +12584,7 @@
     var term = state.search.trim().toLowerCase();
     var list = state.patients.filter(function(p){
       if(renovacaoStatus(p) === 'Vencido') return false;
-      var matchesSearch = !term || p.nome.toLowerCase().indexOf(term) !== -1;
+      var matchesSearch = !term || nomeMatchesBusca(p.nome, term);
       var matchesStatus = state.statusFilter === 'todos' || renovacaoStatus(p) === state.statusFilter;
       var matchesPlano = state.planoFilter === 'todos' || p.plano === state.planoFilter;
       var matchesPrioridade = state.prioridadeFilter === 'todos' || computePrioridade(p) === state.prioridadeFilter;
@@ -13187,7 +13187,7 @@
       if(state.financeiroTipoFiltro !== 'todos' && l.tipo !== state.financeiroTipoFiltro) return false;
       if(state.financeiroCategoriaFiltro !== 'todos' && l.categoria !== state.financeiroCategoriaFiltro) return false;
       if(state.financeiroFormaFiltro !== 'todos' && l.formaPagamento !== state.financeiroFormaFiltro) return false;
-      if(termo && (l.descricao||'').toLowerCase().indexOf(termo) === -1) return false;
+      if(termo && !nomeMatchesBusca(l.descricao, termo)) return false;
       return true;
     }).sort(function(a,b){ return (b.data||'').localeCompare(a.data||'') || (b.id - a.id); });
   }

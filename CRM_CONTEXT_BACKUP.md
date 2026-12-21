@@ -1766,3 +1766,5 @@ Ajuste no mesmo dia: o Ângelo achou espremido; colunas voltaram a 250px fixos (
 Leads: rolagem estilo Trello (13/12/2026). Cada coluna rola sozinha (.lead-cards com max-height --lead-cards-h, calculada em ajustarAlturaLeads() pela altura da tela; recalcula no resize). Página não rola, então título das etapas, busca, filtros e "+ Novo Lead" ficam parados. Rolagem de cada coluna guardada em state.leadColScroll. Arraste: no toque, a rolagem automática e o 2º dedo rolam a coluna sob o dedo (rolarVertical); no computador, dragover perto do topo/fundo rola a coluna.
 
 Novo Lead (21/12/2026): o follow-up já aparece na janela de lead novo, com a caixinha "Criar follow-up ao salvar" (marca sozinha ao mexer nos campos). Criação centralizada em criarFollowupDoLead().
+
+Busca sem acento (21/12/2026): todas as buscas por nome (Leads, Parcerias, Jornada, Dashboard, Visão Geral, Financeiro, Equipe) usam nomeMatchesBusca(): ignora acento e maiúscula e aceita palavras em qualquer ordem.
