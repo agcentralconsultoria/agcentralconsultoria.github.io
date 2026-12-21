@@ -1995,7 +1995,11 @@
     var hasPlus = raw.trim().charAt(0) === '+';
     var digits = raw.replace(/\D/g,'');
     if(!digits) return '';
-    if(!hasPlus && digits.length <= 11) digits = '55' + digits;
+    if(!hasPlus && digits.length <= 11){
+      /* 10 digitos com DDD que nao existe no Brasil = numero dos EUA/Canada (+1) */
+      var dddBr = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])/;
+      digits = (digits.length === 10 && !dddBr.test(digits) ? '1' : '55') + digits;
+    }
     return digits;
   }
   function formatDate(str){
