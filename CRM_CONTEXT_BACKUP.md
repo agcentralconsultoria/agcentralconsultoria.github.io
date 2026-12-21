@@ -1768,3 +1768,9 @@ Leads: rolagem estilo Trello (13/12/2026). Cada coluna rola sozinha (.lead-cards
 Novo Lead (21/12/2026): o follow-up já aparece na janela de lead novo, com a caixinha "Criar follow-up ao salvar" (marca sozinha ao mexer nos campos). Criação centralizada em criarFollowupDoLead().
 
 Busca sem acento (21/12/2026): todas as buscas por nome (Leads, Parcerias, Jornada, Dashboard, Visão Geral, Financeiro, Equipe) usam nomeMatchesBusca(): ignora acento e maiúscula e aceita palavras em qualquer ordem.
+
+### Leads: clique no cartão abre sempre (21/12/2026)
+Só o texto do nome era clicável, e qualquer tremida do mouse virava arraste nativo (o navegador
+engole o clique). Agora o cartão inteiro abre o lead (menos os botões WhatsApp/Instagram) e
+`bindLeadCliqueTremido` trata arraste que não saiu do lugar (<12px) como clique. No celular,
+toque demorado sem mover também abre. Arrastar entre colunas e reordenar seguem iguais.

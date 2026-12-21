@@ -267,7 +267,7 @@
   .container:has(.lead-kanban){padding-bottom:0;}
   .lead-card{
     background:var(--surface);border:1px solid var(--border);border-radius:9px;
-    padding:10px;margin-bottom:7px;cursor:grab;
+    padding:10px;margin-bottom:7px;cursor:pointer;
   }
   .lead-card:hover{border-color:var(--primary);}
   .lead-card.dragging{opacity:.4;cursor:grabbing;}
@@ -7487,11 +7487,14 @@
         moverLeadParaEtapa(id, col.getAttribute('data-lead-col'));
       });
     });
-    root.querySelectorAll('[data-lead-open]').forEach(function(el){
-      el.addEventListener('click', function(){
-        abrirLead(parseInt(this.getAttribute('data-lead-open'),10));
+    // o cartao inteiro abre o lead (menos os botoes de WhatsApp/Instagram)
+    root.querySelectorAll('.lead-card').forEach(function(card){
+      card.addEventListener('click', function(e){
+        if(e.target.closest('a,button,[data-stop]')) return;
+        abrirLead(parseInt(card.getAttribute('data-lead-id'),10));
       });
     });
+    bindLeadCliqueTremido(quadro);
     // clicar no atalho nao deve abrir o lead junto
     root.querySelectorAll('[data-stop]').forEach(function(a){
       a.addEventListener('click', function(e){ e.stopPropagation(); });
@@ -7510,6 +7513,29 @@
     });
     bindLeadArrastarToque(root);
   }
+  /* Computador: se o mouse mexe alguns pixels durante o clique, o navegador comeca um
+     arraste e engole o clique (parecia que o lead "nao abria"). Arraste que nunca saiu do
+     lugar (menos de 12px) conta como clique: abre o lead e nao move nem reordena nada. */
+  function bindLeadCliqueTremido(quadro){
+    if(!quadro) return;
+    var ini = null;
+    function longe(e){ return Math.abs(e.clientX - ini.x) + Math.abs(e.clientY - ini.y) >= 12; }
+    quadro.addEventListener('dragstart', function(e){
+      var card = e.target.closest ? e.target.closest('.lead-card') : null;
+      ini = card && !e.target.closest('a,button,[data-stop]')
+        ? { x:e.clientX, y:e.clientY, id:parseInt(card.getAttribute('data-lead-id'),10) } : null;
+    }, true);
+    quadro.addEventListener('dragover', function(e){ if(ini && longe(e)) ini = null; }, true);
+    function fim(e){
+      if(!ini || longe(e)){ ini = null; return; }
+      var id = ini.id;
+      ini = null;
+      if(e.type === 'drop'){ e.preventDefault(); e.stopPropagation(); }
+      abrirLead(id);
+    }
+    quadro.addEventListener('drop', fim, true);
+    quadro.addEventListener('dragend', fim, true);
+  }
   /* Arrastar no celular, igual ao Trello (pedido do Angelo, 12/2026). O arraste nativo do
      navegador no toque e travado, entao aqui e feito na mao: segura ~0,3s, o card levanta e
      segue o dedo, a vaga mostra onde ele vai cair, e encostar na borda faz o quadro andar
@@ -7522,6 +7548,7 @@
     root.querySelectorAll('.lead-card').forEach(function(card){
       card.setAttribute('draggable', 'false');
       var timer = null, inicio = null, ativo = false, fantasma = null, dx = 0, dy = 0, dedo = null, loop = null;
+      var lugar = null; // onde o card estava ao levantar
       var idDedo = null, pan = null; // pan = segundo dedo arrastando o quadro enquanto o primeiro segura o card
       function toqueDe(lista, id){ for(var i = 0; i < lista.length; i++) if(lista[i].identifier === id) return lista[i]; return null; }
       function panInicio(e){
@@ -7590,6 +7617,7 @@
         timer = null;
         ativo = true;
         card.classList.remove('segurando');
+        lugar = { pai: card.parentNode, prox: card.nextSibling };
         document.body.classList.add('arrastando-card');
         try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
         var r = card.getBoundingClientRect();
@@ -7626,6 +7654,9 @@
         var id = parseInt(card.getAttribute('data-lead-id'), 10);
         var l = getLead(id);
         if(cancelou || !col || !l){ refreshLeadKanban(); return; }
+        // toque demorado, sem sair do lugar: era pra abrir o lead
+        if(dedo && Math.abs(dedo.x - inicio.x) + Math.abs(dedo.y - inicio.y) < 12 &&
+           card.parentNode === lugar.pai && card.nextSibling === lugar.prox){ refreshLeadKanban(); abrirLead(id); return; }
         var etapa = col.getAttribute('data-lead-col');
         var ordem = Array.prototype.map.call(col.querySelectorAll('.lead-cards .lead-card'), function(c){ return parseInt(c.getAttribute('data-lead-id'), 10); });
         if(etapa !== l.etapa) moverLeadParaEtapa(id, etapa, ordem);
