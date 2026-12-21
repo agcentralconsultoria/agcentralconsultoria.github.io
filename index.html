@@ -9109,7 +9109,7 @@
           atalhos+
           '<div class="form-group full"><label>Observações</label><textarea id="l_observacoes" placeholder="O que conversaram, contexto, o que ela busca...">'+esc(l.observacoes||'')+'</textarea><button type="button" class="btn-icon obs-ampliar" id="l_obsAmpliar">Ampliar texto</button></div>'+
         '</div>'+
-        (novo ? '' : leadJornadaSectionHtml(l))+
+        (novo ? leadFollowupHtml(l, true) : leadJornadaSectionHtml(l))+
       '</div>'+
       '<div class="modal-footer">'+
         (novo ? '' : '<button class="btn btn-danger" id="leadRemoveBtn" style="margin-right:auto;">Excluir</button>')+
@@ -9156,7 +9156,7 @@
         detalhe+
       '</div>';
   }
-  function leadFollowupHtml(l){
+  function leadFollowupHtml(l, novo){
     var f = l.followup, ativo = !!(f && f.ativo);
     var aberta = ativo && l.jornada ? l.jornada.tarefas.filter(function(t){ return t.followup && !t.concluido && !t.arquivado; })[0] : null;
     var presets = [2,7,15,30].map(function(n){
@@ -9164,6 +9164,7 @@
     }).join('');
     var resumo = ativo
       ? 'A cada '+f.intervalo+' dias'+(f.ate ? ', até '+formatDate(f.ate) : '')+'.'+(aberta ? ' Próximo: '+formatDate(aberta.dataAlvo)+'.' : '')
+      : novo ? 'Se quiser, já programe o follow-up aqui. Ele é criado quando você salvar o lead.'
       : (f && f.terminou ? 'Follow-up concluído (chegou na data final).' : 'Lembra você de fazer follow-up de tempos em tempos. Só o próximo fica na lista; ao marcar como feito, o seguinte aparece.');
     return ''+
       '<div class="profile-section" style="margin-top:18px;">'+
@@ -9177,7 +9178,9 @@
         '</div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+presets+'</div>'+
         '<div style="display:flex;gap:8px;margin-top:8px;">'+
-          (ativo
+          (novo
+            ? '<label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input type="checkbox" id="leadFuNovo" style="width:18px;height:18px;margin:0;"> Criar follow-up ao salvar</label>'
+            : ativo
             ? '<button type="button" class="btn btn-secondary" id="leadFuAtualizar">Atualizar</button><button type="button" class="btn-icon btn-danger-outline" id="leadFuParar">Parar follow-up</button>'
             : '<button type="button" class="btn btn-secondary" id="leadFuAtivar">Ativar follow-up</button>')+
         '</div>'+
@@ -9222,6 +9225,14 @@
     var corpoNovo = document.querySelector('#modal-root .modal-body');
     if(corpoNovo) corpoNovo.scrollTop = rolagem;
   }
+  function criarFollowupDoLead(l, v, inicio){
+    l.followup = { intervalo: v.intervalo, ate: v.ate, ativo: true, terminou: false };
+    if(!l.jornada) l.jornada = { modeloId: null, modeloNome: 'Follow-up', dataInicio: inicio, tarefas: [] };
+    var aberta = l.jornada.tarefas.filter(function(t){ return t.followup && !t.concluido && !t.arquivado; })[0];
+    if(aberta) aberta.dataAlvo = inicio;
+    else l.jornada.tarefas.push({ id: nextLeadTaskId(l), nome: 'Follow-up', canal: 'whatsapp', dataAlvo: inicio,
+      concluido: false, dataConclusao: null, observacao: '', arquivado: false, ordem: l.jornada.tarefas.length, followup: true });
+  }
   function bindLeadFollowupEvents(l){
     document.querySelectorAll('[data-fu-preset]').forEach(function(b){
       b.addEventListener('click', function(){ document.getElementById('leadFuIntervalo').value = this.getAttribute('data-fu-preset'); });
@@ -9236,12 +9247,7 @@
       var v = ler(); if(!v) return;
       var inicio = document.getElementById('leadFuInicio').value || todayISODate();
       if(v.ate && v.ate < inicio){ alert('A data final é antes do início.'); return; }
-      l.followup = { intervalo: v.intervalo, ate: v.ate, ativo: true, terminou: false };
-      if(!l.jornada) l.jornada = { modeloId: null, modeloNome: 'Follow-up', dataInicio: inicio, tarefas: [] };
-      var aberta = l.jornada.tarefas.filter(function(t){ return t.followup && !t.concluido && !t.arquivado; })[0];
-      if(aberta) aberta.dataAlvo = inicio;
-      else l.jornada.tarefas.push({ id: nextLeadTaskId(l), nome: 'Follow-up', canal: 'whatsapp', dataAlvo: inicio,
-        concluido: false, dataConclusao: null, observacao: '', arquivado: false, ordem: l.jornada.tarefas.length, followup: true });
+      criarFollowupDoLead(l, v, inicio);
       saveCaptacao();
       refreshLeadModalJornada();
       showToast('Follow-up ativado: a cada '+v.intervalo+' dias, começando em '+formatDate(inicio)+'.', 'success');
@@ -9356,6 +9362,16 @@
     var draft = { temperatura: base.temperatura || 'Morno', etiquetas: (base.etiquetas||[]).slice() };
     // a jornada grava direto no lead (nao passa pelo Salvar), entao so existe em lead ja criado
     if(!novo) bindLeadJornadaEvents(base);
+    else {
+      // lead novo: mexeu em qualquer campo do follow-up, ja marca pra criar
+      var fuCaixa = document.getElementById('leadFuNovo');
+      document.querySelectorAll('[data-fu-preset]').forEach(function(b){
+        b.addEventListener('click', function(){ document.getElementById('leadFuIntervalo').value = this.getAttribute('data-fu-preset'); fuCaixa.checked = true; });
+      });
+      ['leadFuIntervalo','leadFuInicio','leadFuAte'].forEach(function(id){
+        document.getElementById(id).addEventListener('input', function(){ fuCaixa.checked = true; });
+      });
+    }
     var toggleRoot = document.getElementById('leadTempToggle');
     if(toggleRoot){
       toggleRoot.querySelectorAll('[data-lead-temp]').forEach(function(btn){
@@ -9465,7 +9481,15 @@
         temperatura: draft.temperatura,
         etiquetas: draft.etiquetas
       };
-      var lead, fechouAgora = false, indicadoAntes = '';
+      var lead, fechouAgora = false, indicadoAntes = '', fu = null;
+      var fuMarcado = novo && document.getElementById('leadFuNovo').checked;
+      if(fuMarcado){
+        fu = { intervalo: parseInt(document.getElementById('leadFuIntervalo').value, 10),
+               ate: document.getElementById('leadFuAte').value || null,
+               inicio: document.getElementById('leadFuInicio').value || todayISODate() };
+        if(!(fu.intervalo >= 1)){ alert('No follow-up, informe de quantos em quantos dias (1 ou mais).'); return; }
+        if(fu.ate && fu.ate < fu.inicio){ alert('No follow-up, a data final é antes do início.'); return; }
+      }
       if(novo){
         lead = Object.assign({
           id: nextLeadId(), etapa: etapaNova, ordem: 0,
@@ -9477,6 +9501,7 @@
           lead.dataFinalizado = dataFinalizadoInput; // vazio e respeitado (o campo ja vem preenchido sozinho)
           lead.mesFinalizado = dataFinalizadoInput ? dataFinalizadoInput.slice(0,7) : null;
         }
+        if(fu) criarFollowupDoLead(lead, fu, fu.inicio);
         state.captacao.leads.push(lead);
         fechouAgora = etapaNova === 'fechado';
       } else {
@@ -9505,7 +9530,7 @@
         abrirCadastroPacienteDoLead(lead);
       } else {
         closeModal();
-        if(!conversao) showToast(indicacao ? 'Indicação anotada para '+indicacao.indicadorNome+'.' : (novo ? 'Lead criado.' : 'Lead atualizado.'), 'success');
+        if(!conversao) showToast(indicacao ? 'Indicação anotada para '+indicacao.indicadorNome+'.' : (novo ? (fu ? 'Lead criado com follow-up em '+formatDate(fu.inicio)+'.' : 'Lead criado.') : 'Lead atualizado.'), 'success');
       }
     });
   }
