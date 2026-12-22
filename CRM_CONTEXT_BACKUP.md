@@ -1774,3 +1774,8 @@ Só o texto do nome era clicável, e qualquer tremida do mouse virava arraste na
 engole o clique). Agora o cartão inteiro abre o lead (menos os botões WhatsApp/Instagram) e
 `bindLeadCliqueTremido` trata arraste que não saiu do lugar (<12px) como clique. No celular,
 toque demorado sem mover também abre. Arrastar entre colunas e reordenar seguem iguais.
+
+### Leads: coluna só rola pra cima/baixo (22/12/2026)
+A lista da coluna também rolava de lado (card com conteúdo mais largo) e o
+`overscroll-behavior:contain` prendia o gesto horizontal. Agora: `overflow-x:hidden`,
+`overscroll-behavior:auto contain`, texto do card quebra linha e etiqueta longa ganha reticências.

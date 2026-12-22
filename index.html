@@ -263,7 +263,11 @@
   .lead-cards{min-height:40px;}
   /* Rolagem estilo Trello (12/2026): cada coluna rola sozinha; titulo, busca e filtros ficam
      parados. A altura (--lead-cards-h) e calculada pela tela em ajustarAlturaLeads(). */
-  .lead-kanban .lead-cards{max-height:var(--lead-cards-h,none);overflow-y:auto;overscroll-behavior:contain;}
+  .lead-kanban .lead-cards{max-height:var(--lead-cards-h,none);overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto contain;}
+  /* a coluna so rola pra cima/baixo: nada dentro do card pode ficar mais largo que ela, e o
+     gesto de lado passa direto pro quadro */
+  .lead-kanban .lead-card{overflow-wrap:anywhere;}
+  .lead-kanban .lead-tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;}
   .container:has(.lead-kanban){padding-bottom:0;}
   .lead-card{
     background:var(--surface);border:1px solid var(--border);border-radius:9px;
