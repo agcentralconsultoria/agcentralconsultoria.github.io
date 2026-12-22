@@ -5215,6 +5215,20 @@
   }
 
   /* ---------- documentos com listas por chave (captacao, financeiro, modelos...) ---------- */
+  /* Junta lancamentos por id: o que foi criado/apagado fora daqui (widget do iPhone, outra
+     aba) depois que esta tela carregou nao pode sumir quando esta tela salva a lista dela. */
+  function eqJuntarLancamentos(base, local, remoto){
+    function porId(lista){ var m = {}; (lista || []).forEach(function(l){ m[l.id] = l; }); return m; }
+    var b = porId(base), r = porId(remoto), aqui = porId(local), out = [];
+    (local || []).forEach(function(l){
+      if(!b[l.id]){ out.push(l); return; }
+      var mudouAqui = eqJson(l) !== eqJson(b[l.id]);
+      if(!r[l.id]){ if(mudouAqui) out.push(l); return; }
+      out.push(mudouAqui ? l : r[l.id]);
+    });
+    (remoto || []).forEach(function(l){ if(!b[l.id] && !aqui[l.id]) out.push(l); });
+    return out;
+  }
   function eqSalvarDocAgora(nome){
     var cfg = EQ_DOCS_CHAVES[nome];
     var local = cfg.ler(), snap = eqSnap.docs[nome] || {}, mudadas = {};
@@ -5241,17 +5255,28 @@
       if(mudadas[k] !== null) depois[k] = mudadas[k];
       return { tabela:EQ_TABELA[nome] + (cfg.campo === 'list' ? '' : ' · ' + k), acao:'atualizacao', registroId:k, registroNome:'', antes:antes, depois:depois };
     });
-    var ref = mfa.doc(mfa.db, 'crmData', nome);
+    var ref = mfa.doc(mfa.db, 'crmData', nome), juntados = null;
     return mfa.runTransaction(mfa.db, function(tx){
       return tx.get(ref).then(function(s){
         var remoto = s.exists() ? (cfg.campo === 'list' ? { list: s.data().list || [] } : Object.assign({}, s.data().data || {})) : {};
-        chaves.forEach(function(k){ if(mudadas[k] === null) delete remoto[k]; else remoto[k] = mudadas[k]; });
+        juntados = null;
+        chaves.forEach(function(k){
+          if(mudadas[k] === null){ delete remoto[k]; return; }
+          if(nome === 'financeiro' && k === 'lancamentos') juntados = remoto[k] = eqJuntarLancamentos(snap[k] === undefined ? [] : JSON.parse(snap[k]), mudadas[k], remoto[k]);
+          else remoto[k] = mudadas[k];
+        });
         tx.set(ref, cfg.campo === 'list' ? { list: remoto.list || [] } : { data: remoto }, { merge:true });
         return remoto;
       });
     }).then(function(remoto){
       marcarSalvas();
       eqRegistrarLogs(logs);
+      if(juntados && eqJson(juntados) !== snap.lancamentos){
+        // se mexeram na lista aqui enquanto gravava, essa mexida continua valendo e vai no proximo salvamento
+        state.financeiro.lancamentos = eqJuntarLancamentos(JSON.parse(snap.lancamentos), state.financeiro.lancamentos, eqClone(juntados));
+        snap.lancamentos = eqJson(juntados);
+        if(!state.modal) render();
+      }
       // traz o que outra pessoa mudou nas chaves que nao foram mexidas aqui
       var atual = cfg.ler(), puxou = false, novo = {};
       Object.keys(atual).forEach(function(k){ novo[k] = atual[k]; });
@@ -13456,6 +13481,7 @@
           (categoriasTodas.length ? filterChipHtml('financeiroCategoriaFiltro', 'Categoria', 'Todas', categoriasTodas) : '')+
           filterChipHtml('financeiroFormaFiltro', 'Forma', 'Todas', FINANCEIRO_FORMAS_PAGTO)+
         '</div>'+
+        (eqAdmin() ? '<button class="btn btn-secondary" type="button" id="finWidgetBtn">Conectar widget</button>' : '')+
         '<button class="btn btn-primary" id="novoLancamentoBtn">+ Novo Lançamento</button>'+
       '</div>'+
       '<div id="financeiroTableWrap" style="'+(state.financeiroTableCollapsed?'display:none;':'')+'">'+
@@ -13477,6 +13503,17 @@
     document.getElementById('financeiroSearchInput').addEventListener('input', function(e){
       state.financeiroSearch = e.target.value;
       refreshFinanceiroTabela();
+    });
+    var widgetBtn = document.getElementById('finWidgetBtn');
+    if(widgetBtn) widgetBtn.addEventListener('click', function(){
+      var txt = prompt('Digite o código de 6 números que aparece no widget do iPhone.\n\nPara desconectar todos os widgets, digite SAIR.');
+      if(txt === null || !txt.trim()) return;
+      var sair = txt.trim().toUpperCase() === 'SAIR';
+      widgetBtn.disabled = true;
+      eqPost('widgetFinanceiro', sair ? { acao:'desconectar' } : { acao:'aprovar', codigo: txt.replace(/\D/g, '') }).then(function(){
+        showToast(sair ? 'Widgets desconectados.' : 'Widget conectado. Toque no check dele no iPhone.', 'success');
+      }).catch(function(err){ showToast(err.message || 'Não foi possível conectar.', 'danger'); })
+        .then(function(){ widgetBtn.disabled = false; });
     });
     document.getElementById('novoLancamentoBtn').addEventListener('click', function(){
       state.financeiroEditId = null;
