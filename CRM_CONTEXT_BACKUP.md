@@ -1783,3 +1783,7 @@ A lista da coluna também rolava de lado (card com conteúdo mais largo) e o
 ### Leads: "Atualizar" follow-up já reprograma a próxima ação (24/12/2026)
 `reprogramarProximoFollowup`: próxima = último follow-up feito (ou hoje) + N dias, nunca no passado;
 recria se o pendente foi excluído; sem mudar N, mantém a data do pendente; passou do "Até", encerra.
+
+### Campos de data: digitar o ano não interrompe mais (24/12/2026)
+`change`/`input` de campo date com ano pela metade (< 1900) é barrado em captura no `window`,
+antes de salvar/redesenhar. Vale pra todos os campos de data.

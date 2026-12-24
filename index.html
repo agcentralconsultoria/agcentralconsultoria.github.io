@@ -3486,6 +3486,15 @@
         (isOpen ? jornadaCalendarPopoverHtml(key, patientId, dateStr) : '')+
       '</span>';
   }
+  /* Digitando o ano num campo de data, o navegador ja avisa "mudou" no primeiro numero
+     (ano 0002); a tela salvava e redesenhava no meio da digitacao. Enquanto o ano estiver
+     pela metade, o aviso e segurado. Vale pra todos os campos de data do CRM. */
+  ['input','change'].forEach(function(tipo){
+    window.addEventListener(tipo, function(e){
+      var c = e.target;
+      if(c && c.type === 'date' && c.value && c.value < '1900') e.stopImmediatePropagation();
+    }, true);
+  });
   function jornadaCalendarRefreshForKey(key){
     if(key.indexOf('profile-') === 0){
       if(state.modal === 'profile') renderModal();
