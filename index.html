@@ -9297,6 +9297,29 @@
     else l.jornada.tarefas.push({ id: nextLeadTaskId(l), nome: 'Follow-up', canal: 'whatsapp', dataAlvo: inicio,
       concluido: false, dataConclusao: null, observacao: '', arquivado: false, ordem: l.jornada.tarefas.length, followup: true });
   }
+  /* Atualizar o follow-up ja acerta o proximo: conta N dias a partir do ultimo feito (ou de
+     hoje, se nunca foi feito), sem cair no passado. Se o pendente foi excluido, cria de novo.
+     Sem mudar os dias, a data do pendente fica como esta. */
+  function reprogramarProximoFollowup(l, mudouIntervalo){
+    var f = l.followup, hoje = todayISODate();
+    if(!l.jornada) l.jornada = { modeloId: null, modeloNome: 'Follow-up', dataInicio: hoje, tarefas: [] };
+    var aberta = l.jornada.tarefas.filter(function(t){ return t.followup && !t.concluido && !t.arquivado; })[0];
+    var ultima = l.jornada.tarefas.filter(function(t){ return t.followup && t.concluido && t.dataConclusao; })
+      .sort(function(a,b){ return a.dataConclusao < b.dataConclusao ? 1 : -1; })[0];
+    var prox = aberta && !mudouIntervalo ? aberta.dataAlvo : addDaysIso(ultima ? ultima.dataConclusao : hoje, f.intervalo);
+    if(prox < hoje && (!aberta || mudouIntervalo)) prox = hoje;
+    if(f.ate && prox > f.ate){
+      if(aberta) l.jornada.tarefas = l.jornada.tarefas.filter(function(t){ return t !== aberta; });
+      f.ativo = false; f.terminou = true;
+      return 'fim';
+    }
+    if(aberta){ aberta.dataAlvo = prox; return aberta; }
+    var nova = { id: nextLeadTaskId(l), nome: 'Follow-up', canal: 'whatsapp', dataAlvo: prox, concluido: false,
+                 dataConclusao: null, observacao: '', arquivado: false, ordem: l.jornada.tarefas.length, followup: true };
+    if(ultima) nova.geradaDe = ultima.id;
+    l.jornada.tarefas.push(nova);
+    return nova;
+  }
   function bindLeadFollowupEvents(l){
     document.querySelectorAll('[data-fu-preset]').forEach(function(b){
       b.addEventListener('click', function(){ document.getElementById('leadFuIntervalo').value = this.getAttribute('data-fu-preset'); });
@@ -9319,10 +9342,13 @@
     var atualizar = document.getElementById('leadFuAtualizar');
     if(atualizar) atualizar.addEventListener('click', function(){
       var v = ler(); if(!v) return;
+      var mudou = v.intervalo !== l.followup.intervalo;
       l.followup.intervalo = v.intervalo; l.followup.ate = v.ate;
+      var prox = reprogramarProximoFollowup(l, mudou);
       saveCaptacao();
       refreshLeadModalJornada();
-      showToast('Follow-up atualizado.', 'success');
+      showToast(prox === 'fim' ? 'Follow-up atualizado. A próxima data passaria da data final, então ele foi encerrado.'
+        : 'Follow-up atualizado. Próximo: '+formatDate(prox.dataAlvo)+'.', 'success');
     });
     var parar = document.getElementById('leadFuParar');
     if(parar) parar.addEventListener('click', function(){

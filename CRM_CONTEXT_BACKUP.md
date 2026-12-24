@@ -1779,3 +1779,7 @@ toque demorado sem mover também abre. Arrastar entre colunas e reordenar seguem
 A lista da coluna também rolava de lado (card com conteúdo mais largo) e o
 `overscroll-behavior:contain` prendia o gesto horizontal. Agora: `overflow-x:hidden`,
 `overscroll-behavior:auto contain`, texto do card quebra linha e etiqueta longa ganha reticências.
+
+### Leads: "Atualizar" follow-up já reprograma a próxima ação (24/12/2026)
+`reprogramarProximoFollowup`: próxima = último follow-up feito (ou hoje) + N dias, nunca no passado;
+recria se o pendente foi excluído; sem mudar N, mantém a data do pendente; passou do "Até", encerra.
