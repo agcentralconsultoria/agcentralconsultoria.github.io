@@ -1785,5 +1785,5 @@ A lista da coluna também rolava de lado (card com conteúdo mais largo) e o
 recria se o pendente foi excluído; sem mudar N, mantém a data do pendente; passou do "Até", encerra.
 
 ### Campos de data: digitar o ano não interrompe mais (24/12/2026)
-`change`/`input` de campo date com ano pela metade (< 1900) é barrado em captura no `window`,
-antes de salvar/redesenhar. Vale pra todos os campos de data.
+Campo date digitado no teclado: `change`/`input` ficam segurados (captura no `window`) até sair do campo
+ou Enter; calendário vale na hora. Vale pra todos os campos de data.

@@ -3486,15 +3486,43 @@
         (isOpen ? jornadaCalendarPopoverHtml(key, patientId, dateStr) : '')+
       '</span>';
   }
-  /* Digitando o ano num campo de data, o navegador ja avisa "mudou" no primeiro numero
-     (ano 0002); a tela salvava e redesenhava no meio da digitacao. Enquanto o ano estiver
-     pela metade, o aviso e segurado. Vale pra todos os campos de data do CRM. */
-  ['input','change'].forEach(function(tipo){
-    window.addEventListener(tipo, function(e){
+  /* Campo de data digitado no teclado: o navegador avisa "mudou" a cada numero (o "3" de "30"
+     ja vira dia 03, o ano vira 0002) e a tela salvava/redesenhava no meio. Enquanto estiver
+     digitando, o aviso e segurado; so vale ao sair do campo ou apertar Enter. Escolher no
+     calendario continua valendo na hora. Vale pra todos os campos de data do CRM. */
+  (function(){
+    var digitando = null, clicando = false;
+    function ehData(c){ return c && c.tagName === 'INPUT' && c.type === 'date'; }
+    function liberar(){
+      var c = digitando; if(!c) return;
+      digitando = null;
+      if(c.value === c.getAttribute('data-antes') || (c.value && c.value < '1900')) return;
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+      c.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    window.addEventListener('keydown', function(e){
       var c = e.target;
-      if(c && c.type === 'date' && c.value && c.value < '1900') e.stopImmediatePropagation();
+      if(!ehData(c)) return;
+      if(e.key === 'Enter'){ liberar(); return; }
+      if(/^([0-9]|ArrowUp|ArrowDown|Backspace|Delete)$/.test(e.key) && digitando !== c){
+        digitando = c; c.setAttribute('data-antes', c.value);
+      }
     }, true);
-  });
+    ['input','change'].forEach(function(tipo){
+      window.addEventListener(tipo, function(e){
+        if(ehData(e.target) && e.target === digitando) e.stopImmediatePropagation();
+      }, true);
+    });
+    // saiu clicando em outro botao: deixa o clique acontecer antes de redesenhar a tela
+    window.addEventListener('pointerdown', function(){ clicando = true; }, true);
+    ['pointerup','pointercancel'].forEach(function(t){ window.addEventListener(t, function(){
+      clicando = false;
+      if(digitando && document.activeElement !== digitando) setTimeout(liberar, 0);
+    }, true); });
+    window.addEventListener('focusout', function(e){
+      if(e.target === digitando && !clicando) setTimeout(liberar, 0);
+    }, true);
+  })();
   function jornadaCalendarRefreshForKey(key){
     if(key.indexOf('profile-') === 0){
       if(state.modal === 'profile') renderModal();
@@ -9295,6 +9323,7 @@
     var corpo = document.querySelector('#modal-root .modal-body');
     var rolagem = corpo ? corpo.scrollTop : 0;
     renderModal();
+    refreshLeadKanban(); // o cartao atras da janela mostra a data nova
     var corpoNovo = document.querySelector('#modal-root .modal-body');
     if(corpoNovo) corpoNovo.scrollTop = rolagem;
   }
